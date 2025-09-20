@@ -1,0 +1,69 @@
+{
+  "name": "coherence_and_cohesion_assessment",
+  "strict": true,
+  "schema": {
+    "type": "object",
+    "properties": {
+      "criterion": {
+        "type": "string",
+        "description": "Name of the evaluation criterion. Must be 'Coherence and Cohesion'.",
+        "const": "Coherence and Cohesion"
+      },
+      "band_score": {
+        "type": "number",
+        "description": "The band score assigned for Coherence and Cohesion (0.0-9.0) it can be float to be as accurate as possible.",
+        "minimum": 0,
+        "maximum": 9
+      },
+      "justification": {
+        "type": "string",
+        "description": "a logical justification for the assigned band score",
+        "minLength": 20,
+        "maxLength": 1000
+      },
+      "strengths": {
+        "type": "array",
+        "description": "list of all good flows or structures for Coherence and Cohesion task",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "errors_and_corrections": {
+        "type": "array",
+        "description": "List of all errors in task response with corrections and briefly explain why the correction is needed for coherence/cohesion",
+        "items": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "type": "string",
+              "description": "Direct short quote or excerpt showing the cohesion error."
+            },
+            "issue": {
+              "type": "string",
+              "description": "Explanation of why this is a problem for coherence/cohesion."
+            },
+            "correction": {
+              "type": "string",
+              "description": "Proposed corrected version or fix."
+            }
+          },
+          "required": [
+            "error",
+            "issue",
+            "correction"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "criterion",
+      "band_score",
+      "justification",
+      "strengths",
+      "errors_and_corrections"
+    ],
+    "additionalProperties": false
+  }
+}
