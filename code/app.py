@@ -1,732 +1,614 @@
-import streamlit as st
-from auth import send_SMS_verification_code
-from essay import submit_essay, get_user_essays
-from accounting import get_balance, charge_user, ensure_initial_trial_credits
-from db import create_or_update_user, get_user_by_phone
-from datetime import datetime
 import os
-import html
-import plotly.express as px
-import pandas as pd
-import base64
+import json
+import uuid
+import threading
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify
+from markupsafe import escape, Markup
+import requests
+from auth import send_SMS_verification_code
+from assistant import analyze_essay, ASSISTANT_IDS
+from db import get_user_by_phone, get_essay_by_id, add_essay, get_essays_by_user, create_or_update_user, add_feedback
+from accounting import get_balance, charge_user, ensure_initial_trial_credits, add_payment, update_payment, add_credits, has_user_used_discount_code
+from config import  ZARINPAL_MERCHANT_ID, ZARINPAL_GATEWAY_URL, ZARINPAL_REQUEST_URL, ZARINPAL_VERIFY_URL
+import logging
 
-st.set_page_config(page_title="Writing Analyzer", layout="wide", initial_sidebar_state="expanded")
+logging.basicConfig(
+    filename='app.log',
+    level=logging.WARNING,
+    format='%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
+)
 
+log = logging.getLogger('werkzeug')
+log.setLevel(logging.ERROR)
 
-def display_analysis_results(analysis, essay_text):
-    """Display analysis results in a structured format"""
-    score_cols = st.columns(4)
+# --- Flask App Initialization ---
+app = Flask(__name__, template_folder="templates")
+app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'dev-secret-key-for-production')
 
-    criteria = ['grammar', 'lexical', 'coherence', 'task_response']
-    criteria_names = ['Grammar', 'Lexical Resource', 'Coherence & Cohesion', 'Task Response']
+# --- Load App Constants ---
+try:
+    with open('app constant.json', 'r', encoding='utf-8') as f:
+        app_constants = json.load(f)
+        pricing_plan = app_constants.get("pricing plan", {})
+        contact_links = app_constants.get("contact links", {})
+        discount_info = app_constants.get("discount", {})
+        faq_items = app_constants.get("faq", {})
+except (IOError, json.JSONDecodeError):
+    pricing_plan = {}
+    contact_links = {}
+    discount_info = {}
+    faq_items = {}
 
-    for i, (criterion, name) in enumerate(zip(criteria, criteria_names)):
-        with score_cols[i]:
-            if criterion in analysis and isinstance(analysis[criterion], dict):
-                score = analysis[criterion].get('band_score', 'N/A')
-                st.metric(name, f"{score}" if score != 'N/A' else 'N/A')
+# --- Background Job Management for Essay Analysis ---
+ANALYSIS_JOBS = {}
+ANALYSIS_LOCK = threading.Lock()
+
+def run_analysis_background(job_id, app_context):
+    with app_context:
+        with ANALYSIS_LOCK:
+            job_data = ANALYSIS_JOBS[job_id]
+            phone = job_data['phone']
+            essay_text = job_data['essay_text']
+
+        def progress_callback(task_name, error=False):
+            with ANALYSIS_LOCK:
+                if not error:
+                    ANALYSIS_JOBS[job_id]['progress'].append(task_name)
+
+        try:
+            analysis_results = analyze_essay(essay_text, progress_callback)
+            all_successful = all(
+                isinstance(analysis_results.get(key), dict) and not analysis_results[key].get('error')
+                for key in ASSISTANT_IDS.keys()
+            )
+
+            if all_successful:
+                charge_user(phone, 1)
+                new_essay_id = add_essay(phone, essay_text, analysis_results)
+                with ANALYSIS_LOCK:
+                    ANALYSIS_JOBS[job_id]['status'] = 'complete'
+                    ANALYSIS_JOBS[job_id]['result_essay_id'] = str(new_essay_id)
             else:
-                st.metric(name, 'N/A')
+                app.logger.error(f"Incomplete analysis for job {job_id}: {analysis_results}")
+                with ANALYSIS_LOCK:
+                    ANALYSIS_JOBS[job_id]['status'] = 'failed'
+        except Exception as e:
+            app.logger.error(f"Background analysis for job {job_id} failed catastrophically: {e}")
+            with ANALYSIS_LOCK:
+                ANALYSIS_JOBS[job_id]['status'] = 'failed'
 
-    # Detailed analysis for each criterion
-    tabs = st.tabs(["📝 Grammar", "📚 Lexical Resource", "🔗 Coherence & Cohesion", "🎯 Task Response"])
 
-    for i, (tab, criterion, name) in enumerate(zip(tabs, criteria, criteria_names)):
-        with tab:
-            if criterion in analysis and isinstance(analysis[criterion], dict):
-                criterion_data = analysis[criterion]
-                display_criterion_analysis(criterion_data, name, essay_text)
+@app.route('/', methods=['GET', 'POST'])
+def landing():
+    if request.method == 'POST':
+        if 'phone' in request.form:
+            phone = request.form.get('phone')
+            if not phone or not phone.isdigit() or len(phone) != 11 or not phone.startswith('09'):
+                flash('Please enter a valid phone number.', 'error')
+                return render_template('landing.html', step='phone', pricing_plans=pricing_plan)
+
+            code = send_SMS_verification_code(phone)
+            if code:
+                session['pending_phone'] = phone
+                session['sms_code'] = str(code)
+                flash('Verification code sent! Please enter it below.', 'success')
+                return render_template('landing.html', step='code', pricing_plans=pricing_plan)
             else:
-                st.warning(f"No {name.lower()} analysis available.")
+                flash('Failed to send code. Please try again.', 'error')
+                return render_template('landing.html', step='phone', pricing_plans=pricing_plan)
 
+        elif 'code' in request.form:
+            code_input = request.form.get('code')
+            if 'sms_code' not in session or 'pending_phone' not in session:
+                 flash('Your session has expired. Please enter your phone number again.', 'error')
+                 return render_template('landing.html', step='phone', pricing_plans=pricing_plan)
 
-def display_criterion_analysis(data, criterion_name, essay_text):
-    """Render a minimal, focused view for the new analysis schema only."""
+            if code_input == session.get('sms_code'):
+                phone = session.get('pending_phone')
+                session['authenticated'] = True
+                session['phone'] = phone
+                session.pop('sms_code', None)
+                session.pop('pending_phone', None)
 
-    # Optional criterion label (from payload) shown as caption if differs from tab name
-    payload_criterion = data.get('criterion')
-    if payload_criterion and str(payload_criterion).lower() not in str(criterion_name).lower():
-        st.caption(str(payload_criterion))
+                user = get_user_by_phone(phone)
+                if not user or not user.get('first_name'):
+                    return redirect(url_for('complete_profile'))
 
-    # Top row: Band + Justification
-    col1, col2 = st.columns([1, 3])
-    with col1:
-        score = data.get('band_score', 'N/A')
-        st.metric("Band", f"{score}" if score != 'N/A' else 'N/A')
-    with col2:
-        justification = data.get('justification')
-        if justification:
-            st.markdown("**Justification**")
-            st.write(justification)
-
-    # Strengths
-    strengths = data.get('strengths') or []
-    if strengths:
-        st.markdown("**Strengths**")
-        for s in strengths:
-            if isinstance(s, dict) and s:
-                st.write(f"• {list(s.values())[0]}")
+                return redirect(url_for('dashboard'))
             else:
-                st.write(f"• {s}")
-
-    # Errors & Corrections displayed on the essay
-    items = data.get('errors_and_corrections') or []
-    if items:
-        st.markdown("**Reviewed Essay**")
-
-        # Create a list of replacements to apply to the essay text
-        replacements = []
-        for it in items:
-            if not isinstance(it, dict):
-                continue
-
-            error_text = it.get('error')
-            issue = it.get('issue')
-            correction = it.get('correction')
-
-            if error_text:
-                # Prepare the tooltip content
-                tooltip_title = f"Issue: {html.escape(str(issue))}\nCorrection: {html.escape(str(correction))}"
-
-                # Create the highlighted HTML span
-                highlighted_error = f'<span class="highlighted-error" title="{tooltip_title}">{html.escape(error_text)}</span>'
-
-                # Add to replacements list
-                replacements.append((error_text, highlighted_error))
-
-        # Apply the replacements to the essay text
-        # To avoid nested replacements, we do this sequentially. A more robust solution might be needed for overlapping errors.
-        annotated_essay = html.escape(essay_text)
-        for error, highlighted in replacements:
-            annotated_essay = annotated_essay.replace(html.escape(error), highlighted, 1)
-
-        # Display the annotated essay
-        st.markdown(f'<div class="annotated-essay">{annotated_essay}</div>', unsafe_allow_html=True)
-
-def display_dashboard(essays):
-    """Display dashboard with task score and error trend plots for all essays"""
-
-    if not essays:
-        st.info("No essays found. Submit your first essay to see your progress!")
-        return
-
-    # Prepare data for plotting
-    essay_data = []
-    error_data = []
-    criteria = ['grammar', 'lexical', 'coherence', 'task_response']
-    criteria_names = ['Grammar', 'Lexical Resource', 'Coherence & Cohesion', 'Task Response']
-
-    for i, essay in enumerate(essays):
-        analysis = essay.get('analysis', {})
-        essay_num = i + 1
-
-        for criterion, name in zip(criteria, criteria_names):
-            if criterion in analysis and isinstance(analysis[criterion], dict):
-                # Data for scores
-                score = analysis[criterion].get('band_score')
-                if score and score != 'N/A':
-                    try:
-                        score_float = float(score)
-                        essay_data.append({
-                            'Essay': f'Essay {essay_num}',
-                            'Criterion': name,
-                            'Score': score_float,
-                            'Date': essay.get('created_at', datetime.now()).strftime('%Y-%m-%d') if isinstance(essay.get('created_at'), datetime) else "Unknown"
-                        })
-                    except (ValueError, TypeError):
-                        pass
-
-                # Data for errors
-                errors = analysis[criterion].get('errors_and_corrections', [])
-                num_errors = len(errors) if errors else 0
-                error_data.append({
-                    'Essay': f'Essay {essay_num}',
-                    'Criterion': name,
-                    'Error Count': num_errors,
-                })
-
-
-    if essay_data:
-        df_scores = pd.DataFrame(essay_data)
-        df_errors = pd.DataFrame(error_data)
-
-        # Create two columns for charts
-        col1, col2 = st.columns(2)
-
-        with col1:
-            # Line chart showing progress over time
-            st.subheader("📈 Score Progression")
-            fig_line = px.line(df_scores, x='Essay', y='Score', color='Criterion',
-                               title='Score Progression by Criterion',
-                               markers=True, height=400)
-            fig_line.update_layout(yaxis_range=[0, 9])
-            st.plotly_chart(fig_line, use_container_width=True)
-
-        with col2:
-            # Line chart showing error trends over time
-            st.subheader("📉 Error Trends")
-            fig_errors = px.line(df_errors, x='Essay', y='Error Count', color='Criterion',
-                                 title='Number of Issues by Criterion',
-                                 markers=True, height=400)
-            st.plotly_chart(fig_errors, use_container_width=True)
-
-    else:
-        st.info("No scoring data available for visualization. Complete essay analyses will appear here.")
-
-
-def get_image_as_base64(path):
-    """Convert image to base64 string for embedding in HTML"""
-    if not os.path.exists(path):
-        return None
-    with open(path, "rb") as image_file:
-        return base64.b64encode(image_file.read()).decode()
-
-
-def embed_enamad_badge():
-    """Embed Enamad trust seal at the bottom of the page if available."""
-    enamad_path = os.path.join(os.path.dirname(__file__), 'Enamad')
-    try:
-        with open(enamad_path, 'r', encoding='utf-8') as f:
-            html = f.read()
-        st.markdown("""
-        <div style="margin-top: 40px; display: flex; justify-content: center;">
-            {html}
-        </div>
-        """.format(html=html), unsafe_allow_html=True)
-    except Exception:
-        # Silently ignore if the file is missing
-        pass
-
-
-# ----------------------
-# Session state initialization
-# ----------------------
-if 'authenticated' not in st.session_state:
-    st.session_state.authenticated = False
-if 'phone' not in st.session_state:
-    st.session_state.phone = None
-if 'sms_code' not in st.session_state:
-    st.session_state.sms_code = None
-if 'pending_phone' not in st.session_state:
-    st.session_state.pending_phone = None
-if 'current_page' not in st.session_state:
-    st.session_state.current_page = 'dashboard'
-if 'analyzing' not in st.session_state:
-    st.session_state.analyzing = False
-if 'analysis_complete' not in st.session_state:
-    st.session_state.analysis_complete = False
-
-# ----------------------
-# Persistent auth via URL token
-# ----------------------
-params = st.query_params
-if not st.session_state.authenticated:
-    token = params.get("auth")
-    if isinstance(token, list):
-        token = token[0]
-    if token:
-        user = get_user_by_phone(token)
-        if user:
-            st.session_state.authenticated = True
-            st.session_state.phone = token
-
-
-# ----------------------
-# Authentication flow via SMS
-# ----------------------
-if not st.session_state.authenticated:
-    st.title("🔐 Login / ثبت نام")
-
-    phone_input = st.text_input("Mobile Number (e.g., 09xxxxxxxxx)")
-    send_code = st.button("Send Verification Code")
-
-    if send_code and phone_input:
-        code = send_SMS_verification_code(phone_input)
-        if code:
-            st.session_state.sms_code = str(code)
-            st.session_state.pending_phone = phone_input
-            st.success("Verification code sent via SMS.")
-        else:
-            st.error("Failed to send verification code. Please try again.")
-
-    if st.session_state.sms_code:
-        code_input = st.text_input("Enter the code you received")
-        if st.button("Verify"):
-            if code_input.strip() == st.session_state.sms_code:
-                st.session_state.authenticated = True
-                st.session_state.phone = st.session_state.pending_phone
-                # Persist auth via URL token
-                if st.session_state.phone is not None:
-                    st.query_params["auth"] = st.session_state.phone
-                st.success("Authenticated successfully.")
-            else:
-                st.error("Invalid verification code.")
-
-# If not authenticated yet, show only auth UI and footer
-if not st.session_state.authenticated:
-    embed_enamad_badge()
-    st.stop()
-
-# ----------------------
-# Post-auth: ensure user exists and has names
-# ----------------------
-phone = st.session_state.phone
-user_doc = get_user_by_phone(str(phone)) if phone else None
-
-if not user_doc:
-    # Create a minimal user document
-    if phone:
-        create_or_update_user(str(phone), {'phone': str(phone)})
-    user_doc = get_user_by_phone(str(phone)) if phone else None
-
-first_name = (user_doc or {}).get('first_name') or ''
-last_name = (user_doc or {}).get('last_name') or ''
-
-if not first_name.strip() or not last_name.strip():
-    st.header("👤 Complete Your Profile")
-    fn = st.text_input("First Name", value=first_name)
-    ln = st.text_input("Last Name", value=last_name)
-    if st.button("Save Profile"):
-        if fn.strip() and ln.strip():
-            create_or_update_user(str(phone), {
-                'first_name': fn.strip(),
-                'last_name': ln.strip(),
-            })
-            st.success("Profile updated.")
-        else:
-            st.warning("Please provide both first and last names.")
-    # Show footer and stop until names are set
-    embed_enamad_badge()
-    st.stop()
-
-# Ensure initial trial credits exist for this phone
-ensure_initial_trial_credits(phone, initial_credits=2)
-
-# Get user data and essays
-user_doc = get_user_by_phone(str(phone)) if phone else {}
-first = user_doc.get('first_name', 'User')
-essays = get_user_essays(phone)
-balance = get_balance(phone)
-
-# ----------------------
-# AVATAR-BASED SIDEBAR NAVIGATION
-# ----------------------
-
-# Define navigation sections with their corresponding avatars
-NAVIGATION_SECTIONS = {
-    'Dashboard': 'dashboard',
-    'Submit Essay': 'submit',
-    'Essay History': 'history',
-    'Account': 'wallet',
-    'Support': 'support'
-}
-
-# Add CSS for avatar navigation
-st.markdown("""
-<style>
-    section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"] { padding-top: 1.5rem; }
-    .sidebar-header { font-size: 1.3rem; font-weight: 700; margin-bottom: 1rem; color: #4b4b4b; text-align: center; }
-    .sidebar-welcome { font-size: 0.9rem; margin-bottom: 0.7rem; color: #5a5a5a; font-weight: 500; text-align: center;}
-    .sidebar-divider { margin: 1rem 0; border-top: 1px solid #e0e0e0; }
-
-    /* Icon-only Clickable Navigation Link */
-    .nav-link {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 0.5rem;
-        border-radius: 1rem;
-        margin: 0.5rem auto;
-        width: 75px;
-        height: 75px;
-        text-decoration: none;
-        transition: background-color 0.2s ease-in-out;
-        cursor: pointer;
-    }
-    .nav-link:hover {
-        background-color: #F0F2F6;
-    }
-    .nav-link.selected {
-        background-color: #e0e0e0;
-    }
-    .nav-link img {
-        width: 50px;
-        height: 50px;
-        object-fit: contain;
-    }
-
-    /* Account info styling */
-    .account-info {
-        background: #f8f9fa;
-        border-radius: 8px;
-        padding: 0.8rem;
-        margin: 1rem 0;
-        text-align: center;
-    }
-    .credits-display {
-        font-size: 1.1rem;
-        font-weight: 600;
-        color: #2e7d32;
-    }
-</style>
-""", unsafe_allow_html=True)
-
-# Handle URL-based navigation
-params = st.query_params
-if params.get("page"):
-    page_param = params.get("page")
-    if isinstance(page_param, list):
-        page_param = page_param[0]
-
-    # Map page parameter to internal page names
-    page_mapping = {
-        'Dashboard': 'dashboard',
-        'Submit Essay': 'submit',
-        'Essay History': 'history',
-        'Account': 'wallet',
-        'Support': 'support'
-    }
-
-    if page_param in page_mapping:
-        # Only reset states if we're actually changing pages
-        if st.session_state.current_page != page_mapping[page_param]:
-            st.session_state.current_page = page_mapping[page_param]
-            st.session_state.analyzing = False
-            st.session_state.analysis_complete = False
-
-# --- SIDEBAR RENDERING ---
-with st.sidebar:
-    st.markdown('<div class="sidebar-header">Writing Analyzer</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="sidebar-welcome">Welcome, {first}!</div>', unsafe_allow_html=True)
-
-    # Account info display
-    st.markdown(f'''
-    <div class="account-info">
-        <div class="credits-display">Credits: {balance}</div>
-    </div>
-    ''', unsafe_allow_html=True)
-
-    st.markdown('<div class="sidebar-divider"></div>', unsafe_allow_html=True)
-
-    # --- CLICKABLE AVATAR-ONLY NAVIGATION MENU ---
-    nav_html = ""
-    auth_token = st.session_state.get('phone', '')
-
-    for page_title, avatar_key in NAVIGATION_SECTIONS.items():
-        # Determine current page for selection highlighting
-        current_page_map = {
-            'dashboard': 'Dashboard',
-            'submit': 'Submit Essay',
-            'history': 'Essay History',
-            'wallet': 'Account',
-            'support': 'Support'
-        }
-
-        is_selected = (current_page_map.get(st.session_state.current_page) == page_title)
-        selected_class = "selected" if is_selected else ""
-
-        # Get avatar image
-        avatar_path = os.path.join(os.path.dirname(__file__), '..', 'avatars', f'{avatar_key}.png')
-        base64_image = get_image_as_base64(avatar_path) if os.path.exists(avatar_path) else None
-
-        img_tag = f'<img src="data:image/png;base64,{base64_image}">' if base64_image else "❓"
-
-        href = f"?auth={auth_token}&page={page_title}"
-
-        # The 'title' attribute creates the tooltip on hover
-        nav_html += f"""
-            <a href="{href}" class="nav-link {selected_class}" target="_self" title="{page_title}">
-                {img_tag}
-            </a>
-        """
-
-    st.markdown(nav_html, unsafe_allow_html=True)
-
-    st.markdown('<div class="sidebar-divider"></div>', unsafe_allow_html=True)
-
-    # Logout button
-    if st.button("🚪 Sign Out", key="logout_button", use_container_width=True, type="secondary"):
-        for k in ['authenticated', 'phone', 'sms_code', 'pending_phone', 'current_page', 'analyzing', 'analysis_complete']:
-            if k in st.session_state:
-                del st.session_state[k]
-        st.query_params.clear()
-        st.success("Signed out successfully!")
-        st.rerun()
-
-# Handle essay selection for history page
-selected_essay = None
-if st.session_state.current_page == 'history' and essays:
-    essay_options = []
-    for i, essay in enumerate(reversed(essays)):
-        preview = essay['essay_text'][:50] + "..." if len(essay['essay_text']) > 50 else essay['essay_text']
-        created_date = essay.get('created_at', datetime.now()).strftime('%Y-%m-%d %H:%M') if isinstance(essay.get('created_at'), datetime) else "Unknown date"
-        essay_options.append(f"Essay {len(essays)-i}: {preview} ({created_date})")
-
-    if essay_options:
-        selected_option = st.selectbox(
-            "Select an essay to view:",
-            essay_options,
-            key="selected_essay_option"
-        )
-
-        if selected_option:
-            selected_index = essay_options.index(selected_option)
-            selected_essay = list(reversed(essays))[selected_index]
-            st.session_state.current_page = 'view_essay'
-
-# ----------------------
-# MAIN CONTENT AREA
-# ----------------------
-st.caption(f"Welcome, {first}")
-
-# Dashboard Page
-if st.session_state.current_page == 'dashboard':
-    display_dashboard(essays)
-
-# Submit New Essay Page
-elif st.session_state.current_page == 'submit':
-    st.header("✍️ Submit a New Essay")
-
-    essay_text = st.text_area(
-        "Paste the question and your essay here:",
-        height=300,
-        placeholder="Enter your essay text here...",
-        key="essay_input"
+                flash('Invalid verification code. Please try again.', 'error')
+                return render_template('landing.html', step='code', pricing_plans=pricing_plan)
+
+    if session.get('sms_code') and session.get('pending_phone'):
+        return render_template('landing.html', step='code', pricing_plans=pricing_plan)
+    return render_template('landing.html', step='phone', pricing_plans=pricing_plan)
+
+
+@app.route('/complete-profile', methods=['GET', 'POST'])
+def complete_profile():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+
+    if request.method == 'POST':
+        first_name = request.form.get('first_name', '').strip()
+        if not first_name:
+            flash('Please enter your name.', 'error')
+            return render_template('complete_profile.html')
+
+        create_or_update_user(phone, {'first_name': first_name})
+        ensure_initial_trial_credits(phone)
+
+        flash(f'Welcome, {first_name}! You have been granted 2 free trial credits.', 'success')
+        return redirect(url_for('dashboard'))
+
+    return render_template('complete_profile.html')
+
+
+@app.route('/logout')
+def logout():
+    session.clear()
+    flash('You have been successfully logged out.', 'success')
+    return redirect(url_for('landing'))
+
+
+# --- Account, Billing, and Payment Routes ---
+
+@app.route('/profile')
+def profile():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+
+    user = get_user_by_phone(phone)
+    if not user:
+        flash("User not found. Please log in again.", 'error')
+        session.clear()
+        return redirect(url_for('landing'))
+
+    if not pricing_plan:
+        flash("Could not load pricing plans. Please contact support.", 'error')
+
+    billing_history = sorted(user.get('payment', []), key=lambda x: x['timestamp'], reverse=True)
+    balance = user.get('balance')
+    free_trials = user.get('free_trials')
+
+    return render_template(
+        'profile.html',
+        user=user,
+        pricing_plans=pricing_plan,
+        billing_history=billing_history,
+        contact_links=contact_links,
+        balance=balance,
+        free_trials=free_trials
     )
 
-    # Create columns for button layout
-    col1, col2, col3 = st.columns([1, 2, 1])
 
-    with col2:
-        # Analyze button with state management
-        button_disabled = st.session_state.analyzing or not essay_text.strip() or balance < 1
-        button_text = "🔄 Analyzing..." if st.session_state.analyzing else "🔍 Analyze Essay"
+@app.route('/submit-feedback', methods=['POST'])
+def submit_feedback():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
 
-        if st.button(button_text, type="primary", use_container_width=True):
-            if balance < 1:
-                st.warning("⚠️ Not enough credits. Please charge your account.")
-            elif essay_text.strip():
-                st.info("Analyzing your essay. This usually takes about 2 minutes. Be patient please...")
-                st.session_state.analyzing = True
-                st.rerun()
-            else:
-                st.warning("⚠️ Please enter some essay text to analyze.")
+    feedback_message = request.form.get('feedback', '').strip()
+    if len(feedback_message) < 5:
+        flash('Feedback must be at least 5 characters long.', 'error')
+        return redirect(url_for('profile'))
 
-    # Handle analysis process
-    if st.session_state.analyzing and not st.session_state.analysis_complete:
-        # Charge user first
-        charge_success = charge_user(phone, 1)
-        if charge_success:
-            try:
-                with st.spinner("🔄 Analyzing your essay... This takes about 2 minutes. Please be patient."):
-                    analysis = submit_essay(phone, essay_text)
+    try:
+        add_feedback(phone, feedback_message)
+        flash('Thank you for your feedback!', 'success')
+    except Exception as e:
+        app.logger.error(f"Error submitting feedback for {phone}: {e}")
+        flash('An error occurred while submitting feedback.', 'error')
 
-                st.session_state.analyzing = False
-                st.session_state.analysis_complete = True
-                st.success("✅ Analysis complete!")
+    return redirect(url_for('profile'))
 
-                # Display the analysis results
-                display_analysis_results(analysis, essay_text)
 
-                # Update balance display
-                st.sidebar.metric("Credits", get_balance(phone))
+@app.route('/verify-discount', methods=['POST'])
+def verify_discount():
+    phone = session.get('phone')
+    if not phone:
+        return jsonify({'valid': False, 'message': 'Authentication required.'}), 401
 
-            except Exception as e:
-                st.session_state.analyzing = False
-                st.error(f"❌ An error occurred during analysis: {str(e)}")
-                st.error("Please try again or contact support.")
-        else:
-            st.session_state.analyzing = False
-            st.warning("⚠️ Charging failed. Please try again.")
+    code_input = request.json.get('code')
+    price = request.json.get('price')
 
-    # Show analysis results if completed
-    elif st.session_state.analysis_complete:
-        # Get the latest essay (just submitted)
-        updated_essays = get_user_essays(phone)
-        if updated_essays:
-            latest_essay = updated_essays[-1]
-            analysis = latest_essay.get('analysis', {})
-            essay_text = latest_essay.get('essay_text', '')
-            if analysis:
-                display_analysis_results(analysis, essay_text)
+    # Check if user has already used this discount code
+    if has_user_used_discount_code(phone, code_input):
+        return jsonify({'valid': False, 'message': 'You have already used this discount code.'}), 400
 
-# Essay History Page
-elif st.session_state.current_page == 'history':
-    st.header("📚 Essay History")
+    valid_code = discount_info.get("code", "").upper()
+    percentage = discount_info.get("percentage")
 
-    if essays:
-        st.write(f"You have submitted {len(essays)} essays.")
+    if valid_code and isinstance(percentage, (int, float)) and code_input and code_input.upper() == valid_code:
+        discount_multiplier = 1 - (percentage / 100)
+        discounted_price = int(price) * discount_multiplier
+        return jsonify({'valid': True, 'new_price': int(discounted_price)})
 
-        # Display essays in a more organized way
-        for i, essay in enumerate(reversed(essays)):
-            with st.expander(f"Essay {len(essays)-i} - {essay.get('created_at', datetime.now()).strftime('%Y-%m-%d %H:%M') if isinstance(essay.get('created_at'), datetime) else 'Unknown date'}"):
-                preview = essay['essay_text'][:200] + "..." if len(essay['essay_text']) > 200 else essay['essay_text']
-                st.write("**Preview:**")
-                st.write(preview)
+    return jsonify({'valid': False, 'message': 'Invalid discount code.'}), 400
 
-                analysis = essay.get('analysis', {})
-                if analysis:
-                    # Show quick scores
-                    score_cols = st.columns(4)
-                    criteria = ['grammar', 'lexical', 'coherence', 'task_response']
-                    criteria_names = ['Grammar', 'Lexical', 'Coherence', 'Task Response']
+@app.route("/pay", methods=['POST'])
+def pay():
+    phone = session.get('phone')
+    if not phone:
+        flash("Your session has expired. Please log in again.", "error")
+        return redirect(url_for('landing'))
 
-                    for j, (criterion, name) in enumerate(zip(criteria, criteria_names)):
-                        with score_cols[j]:
-                            if criterion in analysis and isinstance(analysis[criterion], dict):
-                                score = analysis[criterion].get('band_score', 'N/A')
-                                st.metric(name, f"{score}" if score != 'N/A' else 'N/A')
+    user = get_user_by_phone(phone)
+    if not user:
+        flash("Your session is invalid or the user was not found. Please log in again.", "error")
+        session.clear()
+        return redirect(url_for('landing'))
 
-                    if st.button(f"View Full Analysis", key=f"view_essay_{i}"):
-                        st.session_state.current_page = 'view_essay'
-                        st.session_state.selected_essay_index = len(essays) - 1 - i
-                        st.rerun()
-                else:
-                    st.info("Analysis not available for this essay.")
-    else:
-        st.info("No essays found. Submit your first essay to get started!")
-        if st.button("Submit New Essay"):
-            st.session_state.current_page = 'submit'
-            st.rerun()
+    plan_name = request.form.get("plan_name")
+    plan = pricing_plan.get(plan_name.lower())
 
-# Account/Wallet Page
-elif st.session_state.current_page == 'wallet':
-    st.header("💳 Account & Credits")
+    if not plan:
+        flash("Invalid plan selected.", "error")
+        return redirect(url_for("profile"))
 
-    col1, col2 = st.columns([1, 2])
+    final_amount = plan['price']
+    discount_applied = request.form.get("discount_applied") == 'true'
+    discount_code = request.form.get("discount_code")
 
-    with col1:
-        st.metric("Current Credits", balance)
-        st.info("Each essay analysis costs 1 credit.")
+    # Validate discount code usage again before processing payment
+    if discount_applied and discount_code:
+        if has_user_used_discount_code(phone, discount_code):
+            flash("You have already used this discount code.", "error")
+            return redirect(url_for("profile"))
 
-    with col2:
-        st.subheader("Charge Credits")
-        st.info("💰 Payment integration coming soon!")
-        st.write("Contact support for manual credit top-up.")
+    if discount_applied:
+        percentage = discount_info.get("percentage")
+        if percentage and isinstance(percentage, (int, float)):
+            discount_multiplier = 1 - (percentage / 100)
+            final_amount = int(final_amount * discount_multiplier)
 
-        # Placeholder for future payment integration
-        credit_amounts = [5, 10, 20, 50]
-        selected_amount = st.selectbox("Select credit amount:", credit_amounts)
+    applied_discount_code = discount_code.upper() if discount_applied and discount_code else None
 
-        if st.button(f"Buy {selected_amount} Credits", disabled=True):
-            st.warning("Payment system is under development.")
+    # Pass discount information to add_payment function
+    payment_id = add_payment(
+        phone,
+        final_amount,
+        discount_applied,
+        discount_code=applied_discount_code
+    )
+    if not payment_id:
+        flash("An unexpected error occurred while initiating payment.", "error")
+        return redirect(url_for('profile'))
 
-# Support Page
-elif st.session_state.current_page == 'support':
-    st.header("🆘 Support & Help")
-
-    st.subheader("How to Use the IELTS Writing Analyzer")
-
-    with st.expander("📝 Submitting Essays"):
-        st.write("""
-        1. Click on the 'Submit Essay' avatar in the sidebar
-        2. Paste your essay question and response in the text area
-        3. Click 'Analyze Essay' (costs 1 credit)
-        4. Wait approximately 2 minutes for analysis
-        5. Review your detailed feedback and scores
-        """)
-
-    with st.expander("📊 Understanding Your Scores"):
-        st.write("""
-        Your essay is evaluated on four IELTS criteria:
-        - **Grammar**: Grammatical range and accuracy
-        - **Lexical Resource**: Vocabulary usage and variety
-        - **Coherence & Cohesion**: Organization and flow
-        - **Task Response**: How well you address the prompt
-
-        Each criterion is scored on a band scale from 1-9.
-        """)
-
-    with st.expander("💳 Credits & Billing"):
-        st.write("""
-        - New users receive 2 free trial credits
-        - Each essay analysis costs 1 credit
-        - Additional credits can be purchased (coming soon)
-        - Contact support for manual credit top-up
-        """)
-
-    st.subheader("Contact Support")
-    st.write("Need help? Contact us:")
-    st.write("📧 Email: support@ieltsanalyzer.com")
-    st.write("📱 Phone: +1-XXX-XXX-XXXX")
-
-# View Selected Essay Page
-elif st.session_state.current_page == 'view_essay':
-    # Handle essay selection from history page
-    if hasattr(st.session_state, 'selected_essay_index') and essays:
-        selected_essay = essays[st.session_state.selected_essay_index]
-    elif selected_essay:
-        pass  # Use the selected_essay from the selectbox
-    else:
-        st.error("No essay selected.")
-        st.session_state.current_page = 'history'
-        st.rerun()
-
-    if 'selected_essay' in locals() and selected_essay:
-        st.header("📄 Essay Analysis")
-
-        essay_text = selected_essay['essay_text']
-
-        # Analysis results
-        analysis = selected_essay.get('analysis', {})
-        if analysis:
-            display_analysis_results(analysis, essay_text)
-        else:
-            st.warning("No analysis found for this essay.")
-
-        # Back button
-        if st.button("← Back to History"):
-            st.session_state.current_page = 'history'
-            if hasattr(st.session_state, 'selected_essay_index'):
-                delattr(st.session_state, 'selected_essay_index')
-            st.rerun()
-
-# Default to dashboard if no valid page
-else:
-    st.session_state.current_page = 'dashboard'
-    st.rerun()
-
-# Add compact, minimal CSS for cleaner UI
-st.markdown("""
-<style>
-    /* Compact layout */
-    .block-container { padding-top: 1rem; padding-bottom: 2rem; }
-    h1, h2, h3 { margin-bottom: 0.5rem; }
-
-    /* Metrics compact */
-    .stMetric > label { font-size: 12px !important; font-weight: 600 !important; }
-    .stMetric > div { font-size: 22px !important; font-weight: 700 !important; }
-    [data-testid="stMetricLabel"] { font-size: 12px !important; }
-    [data-testid="stMetricValue"] { font-size: 22px !important; }
-
-    /* Tabs spacing */
-    .stTabs [data-baseweb="tab-list"] { gap: 6px; }
-    .stTabs [data-baseweb="tab"] { height: 42px; padding-left: 14px; padding-right: 14px; }
-
-    /* Expander compact */
-    .streamlit-expanderHeader { font-size: 0.95rem; }
-
-    /* Paragraph spacing */
-    .stMarkdown p { margin-bottom: 0.4rem; }
-
-    /* Annotated essay styling */
-    .annotated-essay {
-        border: 1px solid #e6e6e6;
-        border-radius: 8px;
-        padding: 1rem;
-        background: #fafafa;
-        margin-top: 1rem;
-        white-space: pre-wrap;
-        line-height: 1.6;
+    session['payment_info'] = {
+        'payment_id': payment_id,
+        'amount': final_amount,
+        'plan_name': plan_name,
+        'discount_applied': discount_applied,
+        'discount_code': applied_discount_code
     }
-    .highlighted-error {
-        background-color: #fdd;
-        border-bottom: 2px solid #f99;
-        padding: 2px 0;
-        cursor: help;
-    }
-</style>
-""", unsafe_allow_html=True)
 
-# Embed Enamad trust seal at bottom
-embed_enamad_badge()
+    payload = {
+        "merchant_id": ZARINPAL_MERCHANT_ID,
+        "amount": int(float(final_amount)) * 10,
+        "callback_url": url_for('verify', _external=True),
+        "description": f"Purchase of {plan_name} plan by user {phone}",
+    }
+
+    try:
+        response = requests.post(ZARINPAL_REQUEST_URL, json=payload, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Zarinpal request failed: {e}")
+        flash("Payment gateway is currently unavailable. Please try again later.", "error")
+        update_payment(phone, payment_id, 'failed', error=str(e))
+        return redirect(url_for('profile'))
+
+    if "data" in data and data.get("data", {}).get("authority"):
+        authority = data["data"]["authority"]
+        session['payment_authority'] = authority
+        return redirect(ZARINPAL_GATEWAY_URL + authority)
+    else:
+        error_message = data.get("errors", {}).get("message", "Unknown error creating payment.")
+        flash(f"Payment Error: {error_message}", "error")
+        update_payment(phone, payment_id, 'failed', error=str(error_message))
+        return redirect(url_for('profile'))
+
+@app.route("/verify")
+def verify():
+    phone = session.get('phone')
+    payment_info = session.get('payment_info')
+    authority = request.args.get("Authority")
+    status = request.args.get("Status")
+
+    payment_id = payment_info.get('payment_id') if payment_info else None
+
+    if not phone or not payment_info or not authority or not payment_id:
+        flash("Payment verification failed due to an expired session.", "error")
+        return redirect(url_for('profile'))
+
+    if status != "OK":
+        update_payment(phone, payment_id, 'cancelled')
+        flash("Payment was cancelled.", "info")
+        session.pop('payment_info', None)
+        session.pop('payment_authority', None)
+        return redirect(url_for('profile'))
+
+    payload = {
+        "merchant_id": ZARINPAL_MERCHANT_ID,
+        "amount": int(float(payment_info['amount'])) * 10,
+        "authority": authority
+    }
+
+    try:
+        response = requests.post(ZARINPAL_VERIFY_URL, json=payload, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+    except requests.exceptions.RequestException as e:
+        app.logger.error(f"Zarinpal verification failed: {e}")
+        flash("Could not verify payment. Please contact support if you were charged.", "error")
+        update_payment(phone, payment_id, 'failed', error=f"Verification request failed: {e}")
+        return redirect(url_for('profile'))
+
+    if "data" in data and data.get("data", {}).get("code") == 100:
+        add_credits(phone, payment_info['plan_name'])
+
+        update_payment(
+            phone,
+            payment_id,
+            'successful',
+            ref_id=data["data"].get("ref_id"),
+            discount_applied=payment_info.get('discount_applied', False),
+            discount_code=payment_info.get('discount_code')
+        )
+
+        flash("Payment successful! Your credits have been added.", "success")
+
+    else:
+        error_data = data.get("errors", "Payment verification failed.")
+        error_message = ""
+
+        if isinstance(error_data, dict):
+            error_message = error_data.get("message", "Payment failed.")
+        elif isinstance(error_data, list) and error_data:
+            error_message = str(error_data[0])
+        else:
+            error_message = str(error_data)
+
+        update_payment(phone, payment_id, 'failed', error=error_message)
+        flash(f"Payment Failed: {error_message}", "error")
+
+    session.pop('payment_info', None)
+    session.pop('payment_authority', None)
+    return redirect(url_for('profile'))
+
+
+@app.route('/dashboard')
+def dashboard():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+    user_doc = get_user_by_phone(str(phone))
+
+    if not user_doc or not user_doc.get('first_name'):
+        return redirect(url_for('complete_profile'))
+
+    first = user_doc.get('first_name', 'User')
+    balance = get_balance(phone)
+    essays = []
+    try:
+        essays = sorted(get_essays_by_user(phone), key=lambda e: e.get('created_at'))
+        for essay in essays:
+            analysis = essay.get('analysis', {})
+            for key in ['grammar', 'lexical', 'coherence', 'task_response']:
+                if key not in analysis:
+                    analysis[key] = {'band_score': None, 'justification': '', 'strengths': [], 'errors_and_corrections': []}
+            essay['analysis'] = analysis
+    except Exception as e:
+        app.logger.error(f"Error getting essays for dashboard: {e}")
+
+    criteria = ["task_response", "coherence", "lexical", "grammar"]
+    essay_labels, essay_ids = [], []
+    band_scores = {c: [] for c in criteria}
+    error_counts = {c: [] for c in criteria}
+    overall_band_scores, overall_error_counts = [], []
+    writings_for_selector = []
+
+    for idx, essay in enumerate(essays):
+        label = f"Essay {idx + 1}"
+        essay_id = str(essay.get("_id"))
+        essay_labels.append(label)
+        essay_ids.append(essay_id)
+        writings_for_selector.append({"id": essay_id, "label": label})
+
+        total_score, total_errors, count = 0, 0, 0
+        for c in criteria:
+            score = essay["analysis"].get(c, {}).get("band_score")
+            band_scores[c].append(score)
+            errors = len(essay["analysis"].get(c, {}).get("errors_and_corrections", []))
+            error_counts[c].append(errors)
+            if score is not None:
+                total_score += float(score)
+                count += 1
+            total_errors += errors
+        overall_band_scores.append(round(total_score / count, 2) if count else None)
+        overall_error_counts.append(total_errors)
+
+    valid_scores = [s for s in overall_band_scores if s is not None]
+    if valid_scores:
+        average_score = round(sum(valid_scores) / len(valid_scores), 1)
+    else:
+        average_score = "N/A"
+
+    return render_template(
+        "dashboard.html",
+        first=first,
+        balance=balance,
+        essay_labels=essay_labels,
+        essay_ids=essay_ids,
+        band_scores=band_scores,
+        error_counts=error_counts,
+        overall_band_scores=overall_band_scores,
+        overall_error_counts=overall_error_counts,
+        num_essays=len(essays),
+        writings_for_selector=writings_for_selector,
+        average_score=average_score
+    )
+
+
+@app.route('/writing')
+def writing():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+    essays = get_essays_by_user(phone)
+    if not essays:
+        flash('Submit your first essay to get started!', 'info')
+        return redirect(url_for('new_essay'))
+    latest_essay = sorted(essays, key=lambda e: e.get('created_at'), reverse=True)[0]
+    return redirect(url_for('view_essay', essay_id=str(latest_essay['_id'])))
+
+
+@app.route('/writing/new')
+def new_essay():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+    user = get_user_by_phone(phone)
+    balance = user.get('balance')
+    return render_template('new_writing.html', credits=balance)
+
+
+@app.route('/writing/analyze', methods=['POST'])
+def analyze():
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+
+    essay_text = request.form.get('essay_content', '').strip()
+    if len(essay_text) < 100:
+        flash('Please enter a valid essay of at least 100 characters.', 'error')
+        return redirect(url_for('new_essay'))
+
+    user = get_user_by_phone(phone)
+    credits = user.get('balance')
+
+    if credits == 0:
+        flash('You do not have enough credits to analyze a new essay.', 'error')
+        return redirect(url_for('profile'))
+
+    job_id = str(uuid.uuid4())
+    session['analysis_job_id'] = job_id
+    with ANALYSIS_LOCK:
+        ANALYSIS_JOBS[job_id] = {
+            'status': 'queued', 'phone': phone, 'essay_text': essay_text,
+            'progress': [], 'result_essay_id': None
+        }
+    return redirect(url_for('analyzing'))
+
+
+@app.route('/writing/analyzing')
+def analyzing():
+    job_id = session.get('analysis_job_id')
+    if not job_id or job_id not in ANALYSIS_JOBS:
+        flash('No active analysis job found. Please submit your essay again.', 'error')
+        return redirect(url_for('new_essay'))
+
+    with ANALYSIS_LOCK:
+        if ANALYSIS_JOBS[job_id]['status'] == 'queued':
+            ANALYSIS_JOBS[job_id]['status'] = 'running'
+            thread = threading.Thread(target=run_analysis_background, args=(job_id, app.app_context()))
+            thread.daemon = True
+            thread.start()
+
+    return render_template('analyzing.html')
+
+
+@app.route('/writing/analysis_status')
+def analysis_status():
+    job_id = session.get('analysis_job_id')
+    if not job_id:
+        return jsonify({'status': 'error', 'message': 'No job ID in session'}), 404
+
+    with ANALYSIS_LOCK:
+        job = ANALYSIS_JOBS.get(job_id)
+
+    if not job:
+        return jsonify({'status': 'error', 'message': 'Job not found'}), 404
+
+    result_url = None
+    if job['status'] == 'complete':
+        essay_id = job.get('result_essay_id')
+        if essay_id:
+            result_url = url_for('view_essay', essay_id=essay_id)
+
+    return jsonify({
+        'status': job['status'],
+        'progress': job['progress'],
+        'result_url': result_url
+    })
+
+
+@app.route('/writing/<essay_id>')
+def view_essay(essay_id):
+    phone = session.get('phone')
+    if not phone:
+        return redirect(url_for('landing'))
+
+    essay = get_essay_by_id(essay_id, phone)
+    if not essay:
+        flash('Essay not found or you do not have permission to view it.', 'error')
+        return redirect(url_for('dashboard'))
+
+    all_essays = sorted(get_essays_by_user(phone), key=lambda e: e.get('created_at'))
+
+    current_essay_number = 0
+    for i, e in enumerate(all_essays):
+        if str(e['_id']) == essay_id:
+            current_essay_number = i + 1
+            break
+
+    analysis = essay.get('analysis', {})
+    feedback_items, highlights = [], []
+    strength_count, error_count = 1, 1
+    criterion_map = {'grammar': 'gr', 'lexical': 'lr', 'coherence': 'cc', 'task_response': 'ta'}
+
+    for key, details in analysis.items():
+        short_code = criterion_map.get(key, 'all')
+        for strength in details.get('strengths', []):
+            hid = f"strength-{strength_count}"
+            reason = strength.get('reason', '')
+            feedback_items.append({'id': hid, 'type': 'strength', 'criterion': short_code, 'title': strength.get('reason', 'Strength'), 'details': reason})
+            if strength.get('quote'):
+                highlights.append({'id': hid, 'text': strength['quote'], 'type': 'strength', 'criterion': short_code, 'popup_text': reason})
+            strength_count += 1
+        for error in details.get('errors_and_corrections', []):
+            hid = f"error-{error_count}"
+            issue = error.get('issue', 'Suggestion')
+            correction = error.get('correction', '')
+            details_text = f"Correction: \"{correction}\""
+            popup_text = f"{issue}: \"{correction}\""
+            feedback_items.append({'id': hid, 'type': 'error', 'criterion': short_code, 'title': issue, 'details': details_text})
+            if error.get('error'):
+                highlights.append({'id': hid, 'text': error['error'], 'type': 'error', 'criterion': short_code, 'popup_text': popup_text})
+            error_count += 1
+
+    essay_text = essay.get('essay_text', '')
+    highlighted_essay_html = str(Markup('<br>').join(escape(line) for line in essay_text.split('\n')))
+
+    return render_template(
+        "writing.html",
+        all_essays=all_essays,
+        current_essay_id=essay_id,
+        current_essay_number=current_essay_number,
+        analysis=analysis,
+        feedback_items=feedback_items,
+        highlighted_essay_html=highlighted_essay_html,
+        essay_text=essay_text,
+        all_highlights_json=json.dumps(highlights)
+    )
+
+@app.route('/support')
+def support():
+    return render_template('support.html', faq=faq_items, contact_links=contact_links)
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8503, debug=True)

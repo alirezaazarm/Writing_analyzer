@@ -2,9 +2,15 @@ from pymongo import MongoClient
 from config import MONGO_URI
 import logging
 from datetime import datetime
+from bson import ObjectId
 
 # Set up logging
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(
+    filename='db.log',
+    level=logging.WARNING,
+    format='%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]'
+)
+logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
 
 client = MongoClient(MONGO_URI)
@@ -12,7 +18,6 @@ db = client['writing_analyzer']
 
 users_col = db['users']
 essays_col = db['essays']
-accounting_col = db['accounting']
 
 # ----------------------
 # User model (keyed by phone)
@@ -42,9 +47,49 @@ def add_feedback(phone: str, feedback_message: str):
     )
 
 
+def get_user_feedback(phone: str):
+    """Retrieves all feedback messages for a user."""
+    user = get_user_by_phone(phone)
+    if not user:
+        return []
+    return user.get('feedback', [])
+
+
+def initialize_user_feedback_field(phone: str):
+    """Ensures the feedback field exists for a user (initializes as empty array if not present)."""
+    users_col.update_one(
+        {'phone': str(phone)},
+        {'$setOnInsert': {'feedback': []}},
+        upsert=True
+    )
+
+def add_payment(phone:str, payment_amount:int, status:str, discount=False):
+    """Adds a payment to the user's document."""
+    payment_query = {
+        "amount": payment_amount,
+        "status": status,
+        "discount":discount,
+        "timestamp": datetime.utcnow()
+    }
+    users_col.update_one(
+        {'phone': str(phone)},
+        {'$push': {'payment': payment_query}}
+    )
+
 # ----------------------
 # Essays (linked by phone)
 # ----------------------
+
+def get_essay_by_id(essay_id: str, phone: str):
+    """Fetch a single essay by its ID, ensuring it belongs to the user."""
+    try:
+        if not ObjectId.is_valid(essay_id):
+            logger.warning(f"Invalid ObjectId format: {essay_id}")
+            return None
+        return essays_col.find_one({'_id': ObjectId(essay_id), 'phone': str(phone)})
+    except Exception as e:
+        logger.error(f"Database error in get_essay_by_id: {str(e)}")
+        return None
 
 def get_essays_by_user(phone: str):
     try:
@@ -55,7 +100,6 @@ def get_essays_by_user(phone: str):
     except Exception as e:
         logger.error(f"Database error in get_essays_by_user: {str(e)}")
         raise e
-
 
 def add_essay(phone: str, essay_text: str, analysis: dict):
     try:
@@ -83,6 +127,7 @@ def add_essay(phone: str, essay_text: str, analysis: dict):
         logger.info(f"Essay document prepared: {essay_document.keys()}")
         result = essays_col.insert_one(essay_document)
         logger.info(f"Essay inserted successfully with ID: {result.inserted_id}")
+        return result.inserted_id  # Return the ID of the new essay
 
     except Exception as e:
         logger.error(f"Database error in add_essay: {str(e)}")
@@ -125,6 +170,8 @@ def get_accounting(phone: str):
     }
 
 
-def update_accounting(phone: str, data: dict):
-    """Persist accounting-related fields on the user document."""
-    create_or_update_user(phone, data)
+def mark_discount_as_used(phone: str, code: str):
+    users_col.update_one(
+        {'phone': str(phone)},
+        {'$addToSet': {'used_discount_codes': code}}
+    )

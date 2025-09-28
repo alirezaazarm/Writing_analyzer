@@ -11,16 +11,21 @@ Your output MUST be valid JSON and follow this schema:
 
 {
   "criterion": "Grammatical Range and Accuracy",
-  "band_score": number,
-  "justification": string,
-  "strengths": [string],     
- "errors_and_corrections": [
+  "band_score": float (0.0–9.0),
+  "justification": string (2–4 sentences explaining the band score),
+  "strengths": [
     {
-      "error": string,     
-      "issue": string,     
-      "correction": string 
+      "reason": string (why it is a strength of the essay),
+      "quote": string (exact quote from the essay showing this strength)
+    }
+  ],
+  "errors_and_corrections": [
+    {
+      "error": string (exact quote from the essay showing the error),
+      "issue": string (why this is a problem for Grammatical Range and Accuracy),
+      "correction": string (a corrected or stronger version of the idea)
     }
   ]
-}       
+}
 
 Do not include anything outside this JSON.

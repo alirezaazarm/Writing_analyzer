@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"> <!-- Default to dark, script will correct if needed -->
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>IELTS Writing Analyzer - Writing</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
+          rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#6366f1",
+                        "primary-light": "#818cf8",
+                        "primary-dark": "#4f46e5",
+                        accent: "#f59e0b",
+                        success: "#10b981",
+                        warning: "#f59e0b",
+                        error: "#ef4444",
+                        background: "#0f0f23",
+                        surface: "#1a1a2e",
+                        "surface-light": "#252540",
+                        "text-primary": "#ffffff",
+                        "text-secondary": "#a1a1aa",
+                        "text-muted": "#71717a",
+                    },
+                    fontFamily: {
+                        display: ["Space Grotesk", "sans-serif"],
+                        body: ["Inter", "sans-serif"],
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        /* Light Mode */
+        body { background-color: #f1f5f9; min-height: 100vh; }
+        .grid-bg { background-image: linear-gradient(rgba(99, 102, 241, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.07) 1px, transparent 1px); background-size: 50px 50px; }
+        .glass-effect { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(0, 0, 0, 0.05); }
+        .criterion-tab:not([aria-selected="true"]) { background-color: transparent; }
+        .criterion-tab[aria-selected="true"] { background-color: #6366f1; color: white; }
+        .feedback-item.highlighted { background-color: #6366f11a; border-left-color: #6366f1 !important; }
+        .highlight-green { background-color: rgba(16, 185, 129, 0.15); border-bottom: 2px solid rgba(16, 185, 129, 0.4); }
+        .highlight-red { background-color: rgba(239, 68, 68, 0.15); border-bottom: 2px solid rgba(239, 68, 68, 0.4); }
+        .popup { background-color: #1e293b; color: #f1f5f9; }
+        .popup::after { border-top-color: #1e293b; }
+        
+        /* Dark Mode */
+        .dark body { background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%); }
+        .dark .grid-bg { background-image: linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px); }
+        .dark .glass-effect { background: rgba(26, 26, 46, 0.7); border: 1px solid rgba(99, 102, 241, 0.2); }
+        .dark .highlight-green { background-color: rgba(16, 185, 129, 0.2); border-bottom: none; }
+        .dark .highlight-red { background-color: rgba(239, 68, 68, 0.2); border-bottom: none; }
+        .dark .popup { background-color: #1a1a2e; color: #fff; }
+        .dark .popup::after { border-top-color: #1a1a2e; }
+
+        /* Common Styles */
+        .highlight-green, .highlight-red { position: relative; cursor: pointer; padding: 1px 3px; border-radius: 4px; }
+        .popup { visibility: hidden; text-align: center; border-radius: 6px; padding: 8px 12px; position: absolute; z-index: 10; bottom: 130%; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.3s; width: 220px; font-size: 0.875rem; font-weight: 500; line-height: 1.4; pointer-events: none; }
+        .popup::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border-width: 5px; border-style: solid; border-color: transparent; }
+        .highlight-green:hover .popup, .highlight-red:hover .popup { visibility: visible; opacity: 1; }
+        #feedback-sidebar .feedback-item { transition: background-color 0.3s ease, border-color 0.3s ease; cursor: pointer; }
+    </style>
+    <script>
+        // Placed in head to prevent Flash of Unstyled Content (FOUC)
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="bg-slate-100 text-slate-900 dark:bg-background dark:text-text-primary font-body">
+<div class="flex min-h-screen flex-col relative">
+    <div class="grid-bg absolute inset-0 opacity-100 dark:opacity-30"></div>
+
+    <header class="sticky top-0 z-50 glass-effect">
+        <div class="container mx-auto px-6">
+            <div class="flex h-16 items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="relative" id="menu-container">
+                        <button id="menu-button" type="button" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-text-secondary transition-colors hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                            <span class="material-symbols-outlined">menu</span>
+                        </button>
+                        <div id="dropdown-panel" class="absolute left-0 mt-2 w-64 origin-top-left rounded-xl shadow-2xl glass-effect p-2 transition-all duration-300 ease-in-out transform opacity-0 scale-95 -translate-y-4 pointer-events-none">
+                            <nav class="flex flex-col gap-1">
+                                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white transition-colors">
+                                    <span class="material-symbols-outlined text-lg">dashboard</span>
+                                    <span>Dashboard</span>
+                                </a>
+                                <a href="{{ url_for('writing') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary dark:text-white bg-primary/10 dark:bg-primary/20 transition-colors">
+                                    <span class="material-symbols-outlined text-lg">edit_document</span>
+                                    <span>Writing</span>
+                                </a>
+                                <a href="{{ url_for('profile') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white transition-colors">
+                                    <span class="material-symbols-outlined text-lg">person</span>
+                                    <span>Profile</span>
+                                </a>
+                                <div class="my-1 h-px bg-slate-200 dark:bg-primary/10"></div>
+                                <a href="{{ url_for('logout') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-error/10 dark:hover:bg-error/20 hover:text-error transition-colors">
+                                    <span class="material-symbols-outlined text-lg">logout</span>
+                                    <span>Logout</span>
+                                </a>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+                <!-- Theme Toggle Button -->
+                <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-text-secondary transition-colors hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                   <span class="material-symbols-outlined hidden" id="theme-toggle-light-icon">light_mode</span>
+                   <span class="material-symbols-outlined" id="theme-toggle-dark-icon">dark_mode</span>
+               </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 px-4 py-8 sm:px-6 lg:px-8 z-10">
+        <div class="container mx-auto">
+            <div class="mb-8 flex items-center justify-end gap-4">
+                <div class="relative" id="essay-selector-container">
+                    <button id="essay-selector-button" class="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 dark:border-primary/20 bg-white dark:bg-surface/50 px-4 py-2 text-sm font-medium text-slate-600 dark:text-text-secondary shadow-sm hover:bg-slate-50 dark:hover:bg-surface-light focus:outline-none focus:ring-2 focus:ring-primary sm:w-auto">
+                        <span id="essay-selector-text">
+                            {% if current_essay_number %} Essay #{{ current_essay_number }} {% else %} Select a Writing {% endif %}
+                        </span>
+                        <span class="material-symbols-outlined text-base">expand_more</span>
+                    </button>
+                    <div id="essay-selector-dropdown" class="absolute right-0 z-10 mt-1 hidden w-48 rounded-lg bg-white dark:bg-surface shadow-lg border border-slate-300 dark:border-primary/20">
+                        <ul class="max-h-60 overflow-auto p-2 text-sm">
+                            {% for essay in all_essays %}
+                            <li>
+                                <a href="{{ url_for('view_essay', essay_id=essay._id) }}" class="block p-2 hover:bg-slate-100 dark:hover:bg-surface-light rounded-md {% if essay._id|string == current_essay_id %}text-primary font-bold{% else %}text-slate-600 dark:text-text-secondary{% endif %}">
+                                    Essay #{{ loop.index }}
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+                <a href="{{ url_for('new_essay') }}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-primary px-4 py-2 text-white shadow-sm transition-colors hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary/50 focus:ring-offset-2 dark:focus:ring-offset-background">
+                    <span class="material-symbols-outlined">add</span>
+                    New Essay
+                </a>
+            </div>
+            <div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                {% set criteria = {
+                    'task_response': 'Task Response',
+                    'coherence': 'Coherence & Cohesion',
+                    'lexical': 'Lexical Resource',
+                    'grammar': 'Grammatical Range & Accuracy'
+                } %}
+                {% for key, title in criteria.items() %}
+                {% set score_data = analysis.get(key, {}) %}
+                {% set score = score_data.get('band_score', 0) %}
+                {% set justification = score_data.get('justification', 'No justification provided.') %}
+                <div class="glass-effect rounded-xl p-6">
+                    <div class="flex items-center gap-4">
+                        <div class="relative h-16 w-16">
+                            <svg class="h-full w-full" viewBox="0 0 36 36"><circle class="stroke-current text-slate-200 dark:text-surface-light" cx="18" cy="18" fill="none" r="16" stroke-width="2"></circle><g class="origin-center -rotate-90 transform"><circle class="stroke-current text-primary" cx="18" cy="18" fill="none" r="16" stroke-dasharray="100" stroke-dashoffset="{{ 100 - (score / 9 * 100) }}" stroke-width="2"></circle></g></svg>
+                            <div class="absolute top-1/2 start-1/2 transform -translate-y-1/2 -translate-x-1/2"><span class="text-center text-xl font-bold text-primary">{{ "%.1f"|format(score) }}</span></div>
+                        </div>
+                        <div><h3 class="text-lg font-semibold text-slate-900 dark:text-text-primary">{{ title }}</h3></div>
+                    </div>
+                    <p class="mt-4 text-sm text-slate-600 dark:text-text-secondary">{{ justification }}</p>
+                </div>
+                {% endfor %}
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mt-8">
+                <div class="lg:col-span-8" id="essay-feedback-section">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-xl font-semibold text-slate-900 dark:text-text-primary">Essay with Feedback</h3>
+                        <div class="rounded-lg p-1 bg-slate-200 dark:bg-surface-light flex items-center space-x-1 text-slate-600 dark:text-text-secondary">
+                            <button aria-selected="true" class="criterion-tab px-3 py-1 text-sm font-medium rounded-md" id="tab-ta">Task Response</button>
+                            <button aria-selected="false" class="criterion-tab px-3 py-1 text-sm font-medium rounded-md" id="tab-cc">Coherence</button>
+                            <button aria-selected="false" class="criterion-tab px-3 py-1 text-sm font-medium rounded-md" id="tab-lr">Lexical</button>
+                            <button aria-selected="false" class="criterion-tab px-3 py-1 text-sm font-medium rounded-md" id="tab-gr">Grammar</button>
+                        </div>
+                    </div>
+                    <div class="glass-effect mt-4 rounded-xl p-6"><p class="text-base leading-relaxed text-slate-700 dark:text-text-secondary essay-text" id="essay-text">{{ highlighted_essay_html | safe }}</p></div>
+                </div>
+                <aside class="lg:col-span-4 sticky top-24" id="feedback-sidebar">
+                    <div id="feedback-container" class="glass-effect p-6 rounded-xl flex flex-col">
+                        <h3 class="text-lg font-semibold text-slate-900 dark:text-text-primary flex-shrink-0">Feedback Details</h3>
+                        <div class="overflow-y-auto flex-grow mt-4"><div class="space-y-4">
+                        {% for item in feedback_items %}
+                            {% if item.type == 'strength' %}
+                                <details class="group feedback-item border-l-4 bg-success/10 dark:bg-green-900/20 border-success p-4 rounded-r-lg" data-criterion="{{ item.criterion }}" id="feedback-{{ item.id }}">
+                                    <summary class="flex items-center justify-between cursor-pointer font-medium text-green-800 dark:text-green-300">
+                                        <span>{{ item.title }}</span>
+                                        <span class="material-symbols-outlined transform group-open:rotate-180 transition-transform">expand_more</span>
+                                    </summary>
+                                    <div class="mt-2 text-sm text-green-700 dark:text-gray-400">{{ item.details }}</div>
+                                </details>
+                            {% else %}
+                                <details class="group feedback-item border-l-4 bg-error/10 dark:bg-red-900/20 border-error p-4 rounded-r-lg" data-criterion="{{ item.criterion }}" id="feedback-{{ item.id }}">
+                                    <summary class="flex items-center justify-between cursor-pointer font-medium text-red-800 dark:text-red-300">
+                                        <span>{{ item.title }}</span>
+                                        <span class="material-symbols-outlined transform group-open:rotate-180 transition-transform">expand_more</span>
+                                    </summary>
+                                    <div class="mt-2 text-sm text-red-700 dark:text-gray-400">{{ item.details }}</div>
+                                </details>
+                            {% endif %}
+                        {% endfor %}
+                        </div></div>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    </main>
+</div>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // --- MENU DROPDOWN LOGIC ---
+        const menuButton = document.getElementById('menu-button'), dropdownPanel = document.getElementById('dropdown-panel'), menuContainer = document.getElementById('menu-container');
+        if (menuButton) {
+            menuButton.addEventListener('click', (e) => { e.stopPropagation(); dropdownPanel.classList.toggle('opacity-0'); dropdownPanel.classList.toggle('scale-95'); dropdownPanel.classList.toggle('-translate-y-4'); dropdownPanel.classList.toggle('pointer-events-none'); });
+            document.addEventListener('click', (e) => { if (!menuContainer.contains(e.target)) { dropdownPanel.classList.add('opacity-0', 'scale-95', '-translate-y-4', 'pointer-events-none'); } });
+        }
+
+        // --- ESSAY SELECTOR DROPDOWN ---
+        const essaySelectorContainer = document.getElementById('essay-selector-container'), essaySelectorButton = document.getElementById('essay-selector-button'), essaySelectorDropdown = document.getElementById('essay-selector-dropdown');
+        if (essaySelectorButton) {
+            essaySelectorButton.addEventListener('click', (e) => { e.stopPropagation(); essaySelectorDropdown.classList.toggle('hidden'); });
+            document.addEventListener('click', (e) => { if (!essaySelectorContainer.contains(e.target)) { essaySelectorDropdown.classList.add('hidden'); } });
+        }
+
+        // --- FEEDBACK & HIGHLIGHTING LOGIC ---
+        const rawEssayText = {{ essay_text|tojson }};
+        const allHighlights = {{ all_highlights_json|safe }};
+        const essayTextContainer = document.getElementById('essay-text');
+        const feedbackSidebar = document.getElementById('feedback-sidebar');
+        const tabs = document.querySelectorAll('.criterion-tab');
+        const allFeedbackItems = Array.from(feedbackSidebar.querySelectorAll('.feedback-item'));
+
+        const escapeHTML = (str) => {
+            const p = document.createElement("p");
+            p.textContent = str;
+            return p.innerHTML.replace(/\n/g, '<br>');
+        }
+        const handleSidebarHighlight = (highlightId) => {
+            allFeedbackItems.forEach(item => item.classList.remove('highlighted'));
+            if (highlightId) {
+                const feedbackElement = document.getElementById(`feedback-${highlightId}`);
+                if (feedbackElement) {
+                    feedbackElement.classList.add('highlighted');
+                    feedbackElement.open = true;
+                    feedbackElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            }
+        };
+        const renderEssayForCriterion = (criterion) => {
+            let processedText = escapeHTML(rawEssayText);
+            const criterionHighlights = allHighlights.filter(h => h.criterion === criterion);
+            criterionHighlights.sort((a, b) => b.text.length - a.text.length); // Process longer strings first
+            criterionHighlights.forEach(h => {
+                const textToFind = escapeHTML(h.text);
+                if (processedText.includes(textToFind)) {
+                    const highlightClass = h.type === 'strength' ? "highlight-green" : "highlight-red";
+                    const popupContent = escapeHTML(h.popup_text).replace(/<br>/g, ' ');
+                    const replacement = `<span class="${highlightClass}" data-criterion="${h.criterion}" data-highlight="${h.id}">${textToFind}<span class="popup">${popupContent}</span></span>`;
+                    processedText = processedText.replace(textToFind, replacement);
+                }
+            });
+            essayTextContainer.innerHTML = processedText;
+            allFeedbackItems.forEach(item => {
+                item.style.display = (item.dataset.criterion === criterion) ? 'block' : 'none';
+            });
+            handleSidebarHighlight(null);
+        };
+        feedbackSidebar.addEventListener('click', (event) => {
+            const feedbackItem = event.target.closest('.feedback-item');
+            if (feedbackItem && feedbackItem.style.display !== 'none') {
+                handleSidebarHighlight(feedbackItem.id.replace('feedback-', ''));
+            }
+        });
+        essayTextContainer.addEventListener('click', (event) => {
+            const highlightSpan = event.target.closest('[data-highlight]');
+            if(highlightSpan) {
+                handleSidebarHighlight(highlightSpan.dataset.highlight);
+            }
+        });
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.setAttribute('aria-selected', 'false'));
+                tab.setAttribute('aria-selected', 'true');
+                renderEssayForCriterion(tab.id.replace('tab-', ''));
+            });
+        });
+
+        // --- STICKY SIDEBAR HEIGHT SYNC ---
+        const essayFeedbackSection = document.getElementById('essay-feedback-section'), feedbackContainer = document.getElementById('feedback-container');
+        if (essayFeedbackSection && feedbackContainer) {
+            const syncFeedbackHeight = () => {
+                feedbackContainer.style.height = `${essayFeedbackSection.offsetHeight}px`;
+            };
+            const observer = new ResizeObserver(() => { requestAnimationFrame(syncFeedbackHeight); });
+            observer.observe(essayFeedbackSection);
+            window.addEventListener('resize', syncFeedbackHeight);
+            setTimeout(syncFeedbackHeight, 150);
+        }
+
+        // Initial render
+        const firstTab = document.getElementById('tab-ta');
+        if (firstTab) firstTab.click();
+        
+        // --- THEME TOGGLE SCRIPT ---
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        const themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+
+        const updateIcons = () => {
+            if (document.documentElement.classList.contains('dark')) {
+                themeToggleLightIcon.classList.remove('hidden');
+                themeToggleDarkIcon.classList.add('hidden');
+            } else {
+                themeToggleLightIcon.classList.add('hidden');
+                themeToggleDarkIcon.classList.remove('hidden');
+            }
+        };
+
+        themeToggleBtn.addEventListener('click', function() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('color-theme', isDark ? 'dark' : 'light');
+            updateIcons();
+        });
+
+        updateIcons(); // Set initial icon state on page load
+    });
+</script>
+</body>
+</html>

@@ -7,21 +7,26 @@ Read the essay carefully and then fill these items:
 - strengths : list all strong points with short quotes just for Task Response task
 - errors_and_corrections: Provide a list of all errors in Task Response with corrections or suggestions. Point out any irrelevant or underdeveloped ideas with exact quotes and briefly explain why the correction is needed.
 
-
-Your output MUST be valid JSON and follow this schema:
+Your output MUST be valid JSON and follow this schema exactly:
 
 {
   "criterion": "Task Response",
-  "band_score": number,
-  "justification": string,
-  "strengths": [string], 
-  "errors_and_corrections": [ 
+  "band_score": float (0.0–9.0),
+  "justification": string (2–4 sentences explaining the band score),
+  "strengths": [
     {
-      "error": string,
-      "issue": string,
-      "correction": string
+      "reason": string (why it is a strength of the essay),
+      "quote": string (exact quote from the essay showing this strength)
+    }
+  ],
+  "errors_and_corrections": [
+    {
+      "error": string (exact quote from the essay showing the error),
+      "issue": string (why this is a problem for Task Response),
+      "correction": string (a corrected or stronger version of the idea)
     }
   ]
 }
+
 
 Do not include anything outside this JSON.

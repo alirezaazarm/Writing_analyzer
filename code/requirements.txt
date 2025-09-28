@@ -1,7 +1,5 @@
-streamlit
 pymongo
 openai
 python-dotenv
 requests
-plotly
-pandas
+Flask

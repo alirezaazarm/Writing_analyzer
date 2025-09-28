@@ -24,10 +24,24 @@
       },
       "strengths": {
         "type": "array",
-        "description": "list of all effective/varied vocabulary.",
+        "description": "List of all strong points, each with a brief explanation of why it is a strength and the exact quote from the essay.",
         "items": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "description": "Why it is a strength point of the essay"
+            },
+            "quote": {
+              "type": "string",
+              "description": "Exact quote from the essay showing the strength point. dont put anything further (addiional dot, comma, etc)"
+            }
+          },
+          "required": [
+            "reason",
+            "quote"
+          ],
+          "additionalProperties": false
         }
       },
       "errors_and_corrections": {
@@ -38,7 +52,7 @@
           "properties": {
             "error": {
               "type": "string",
-              "description": "Direct short quote or excerpt showing the Lexical Resource error."
+              "description": "Direct short quote or excerpt showing the Lexical Resource error. dont put anything further (addiional dot, comma, etc)"
             },
             "issue": {
               "type": "string",

@@ -22,10 +22,24 @@
       },
       "strengths": {
         "type": "array",
-        "description": "List of all strong points, each with a short quote.",
+        "description": "List of all strong points, each with a brief explanation of why it is a strength and the exact quote from the essay.",
         "items": {
-          "type": "string",
-          "minLength": 1
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "string",
+              "description": "Why it is a strength point of the essay"
+            },
+            "quote": {
+              "type": "string",
+              "description": "Exact quote from the essay showing the strength point. dont put anything further (addiional dot, comma, etc)"
+            }
+          },
+          "required": [
+            "reason",
+            "quote"
+          ],
+          "additionalProperties": false
         }
       },
       "errors_and_corrections": {
@@ -36,7 +50,7 @@
           "properties": {
             "error": {
               "type": "string",
-              "description": "Exact quote from the essay showing the error."
+              "description": "Exact quote from the essay showing the error. dont put anything further (addiional dot, comma, etc)"
             },
             "issue": {
               "type": "string",

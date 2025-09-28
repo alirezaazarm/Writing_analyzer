@@ -1,0 +1,46 @@
+{
+    "pricing plan": {
+        "white": {
+            "price": 300000,
+            "currency": "تومان",
+            "credit": "2",
+            "bonus": "0"
+        },
+        "bronze": {
+            "price": 750000,
+            "currency": "تومان",
+            "credit": "5",
+            "bonus": "1"
+        },
+        "silver": {
+            "price": 1500000,
+            "currency": "تومان",
+            "credit": "10",
+            "bonus": "3"
+        },
+        "golden": {
+            "price": 2000000,
+            "currency": "تومان",
+            "credit": "13",
+            "bonus": "7"
+        }
+    },
+
+    "contact links": {
+        "whatsapp": "t.me/",
+        "telegram": "wa.me/",
+        "linkding": ""
+    },
+
+    "discount": {
+        "code": "AZBYCX",
+        "percentage": 20
+    },
+
+    "faq": {
+        "How does the AI analyze my writing?": "Our platform utilizes four specialized Large Language Model (LLM) assistants, each meticulously trained for a specific IELTS writing criterion. These assistants analyze your essay to identify its strengths and weaknesses, providing detailed reasoning, actionable suggestions, and comprehensive feedback for each point.",
+        "How can I track my writing progress?": "You can monitor your development through detailed charts that visualize your scores and error patterns over time. The platform allows you to filter this data by specific writing criteria and selected essays. Furthermore, it calculates the frequency of different error types, helping you pinpoint recurring issues in your writing.",
+        "Is the feedback accurate?": "We are confident in the accuracy and value of our feedback. To demonstrate this, we offer a complimentary trial for all new users, allowing you to analyze two essays for free. We encourage you to experience the quality of our AI-driven analysis firsthand.",
+        "Which type of writing task can I practice?": "The current version of our platform is optimized for IELTS Writing Task 2. Our development team is actively working on incorporating support for Writing Task 1, which will be available in a future update."
+    }
+}

@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en" class="dark"> <!-- Default to dark, script will correct if needed -->
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>IELTS Writing Analyzer - AI-Powered Essay Feedback</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "primary": "#6366f1",
+                        "primary-light": "#818cf8",
+                        "primary-dark": "#4f46e5",
+                        "accent": "#f59e0b",
+                        "success": "#10b981",
+                        "warning": "#f59e0b",
+                        "error": "#ef4444",
+                        // Dark mode colors
+                        "background": "#0f0f23",
+                        "surface": "#1a1a2e",
+                        "surface-light": "#252540",
+                        "text-primary": "#ffffff",
+                        "text-secondary": "#a1a1aa",
+                        "text-muted": "#71717a",
+                        golden: "#FFD700",
+                        silver: "#C0C0C0",
+                        bronze: "#CD7F32",
+                    },
+                    fontFamily: {
+                        "display": ["Space Grotesk", "sans-serif"],
+                        "body": ["Inter", "sans-serif"]
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-glow': 'pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'slide-up': 'slide-up 0.8s ease-out forwards',
+                        'fade-in': 'fade-in 0.6s ease-out forwards',
+                        'scale-in': 'scale-in 0.5s ease-out forwards',
+                        'shimmer': 'shimmer 2s linear infinite',
+                        'glow-pulse': 'glow-pulse 4s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        float: { '0%, 100%': { transform: 'translateY(0px)' }, '50%': { transform: 'translateY(-20px)' } },
+                        'pulse-glow': { '0%, 100%': { opacity: 1, boxShadow: '0 0 20px rgba(99, 102, 241, 0.5)' }, '50%': { opacity: 0.8, boxShadow: '0 0 40px rgba(99, 102, 241, 0.8)' } },
+                        'slide-up': { '0%': { transform: 'translateY(100px)', opacity: 0 }, '100%': { transform: 'translateY(0)', opacity: 1 } },
+                        'fade-in': { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+                        'scale-in': { '0%': { transform: 'scale(0.8)', opacity: 0 }, '100%': { transform: 'scale(1)', opacity: 1 } },
+                        'shimmer': { '0%': { backgroundPosition: '-200% 0' }, '100%': { backgroundPosition: '200% 0' } },
+                        'glow-pulse': { '0%, 100%': { boxShadow: '0 0 15px -5px, 0 0 30px -10px' }, '50%': { boxShadow: '0 0 25px 0px, 0 0 50px -5px' } }
+                    },
+                },
+            },
+        }
+    </script>
+    <style>
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+        /* Light Mode Default Styles */
+        body { background-color: #f8fafc; min-height: 100vh; }
+        .grid-bg {
+            background-image: linear-gradient(rgba(99, 102, 241, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.07) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }
+        .glass-effect { background: rgba(255, 255, 255, 0.6); backdrop-filter: blur(20px); border: 1px solid rgba(0, 0, 0, 0.05); }
+        .glow-border { box-shadow: 0 0 20px rgba(99, 102, 241, 0.1); border: 1px solid rgba(0,0,0,0.05); }
+        .hero-gradient { background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.1) 0%, transparent 70%); }
+
+        /* Dark Mode Overrides */
+        .dark body { background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%); }
+        .dark .grid-bg {
+            background-image: linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px);
+        }
+        .dark .glass-effect { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .dark .glow-border { box-shadow: 0 0 20px rgba(99, 102, 241, 0.3), inset 0 0 20px rgba(99, 102, 241, 0.1); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .dark .hero-gradient { background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.15) 0%, transparent 70%); }
+        
+        /* Common styles */
+        .highlight-error { background: linear-gradient(120deg, rgba(239, 68, 68, 0.2) 0%, rgba(239, 68, 68, 0.1) 100%); border-bottom: 2px solid #ef4444; cursor: pointer; position: relative; border-radius: 4px; padding: 2px 4px; margin: 0 2px; transition: all 0.3s ease; }
+        .highlight-success { background: linear-gradient(120deg, rgba(16, 185, 129, 0.2) 0%, rgba(16, 185, 129, 0.1) 100%); border-bottom: 2px solid #10b981; cursor: pointer; position: relative; border-radius: 4px; padding: 2px 4px; margin: 0 2px; transition: all 0.3s ease; }
+        .tooltip { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: rgba(0, 0, 0, 0.9); color: white; padding: 12px 16px; border-radius: 8px; font-size: 14px; white-space: nowrap; opacity: 0; visibility: hidden; transition: all 0.3s ease; backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); z-index: 1000; }
+        .tooltip::after { content: ''; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-top-color: rgba(0, 0, 0, 0.9); }
+        .highlight-error:hover .tooltip, .highlight-success:hover .tooltip { opacity: 1; visibility: visible; }
+        .shimmer-effect { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent); background-size: 200% 100%; animation: shimmer 2s infinite; }
+        .floating-elements { position: absolute; width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+        .floating-elements::before, .floating-elements::after { content: ''; position: absolute; width: 200px; height: 200px; border-radius: 50%; background: radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%); animation: float 8s ease-in-out infinite; }
+        .floating-elements::before { top: 20%; right: 10%; animation-delay: 0s; }
+        .floating-elements::after { bottom: 20%; left: 10%; animation-delay: 4s; }
+        .bg-gradient-bronze-card { background-image: radial-gradient(at top left, #CD7F32 0%, transparent 50%), radial-gradient(at bottom right, #8C5A2B 0%, transparent 60%), rgba(26, 26, 46, 0.7); }
+        .bg-gradient-silver-card { background-image: radial-gradient(at top left, #C0C0C0 0%, transparent 40%), radial-gradient(at bottom right, #a1a1aa 0%, transparent 50%), rgba(26, 26, 46, 0.7); }
+        .bg-gradient-golden-card { background-image: radial-gradient(at top left, #FFD700 0%, transparent 50%), radial-gradient(at bottom right, #f59e0b 0%, transparent 60%), rgba(26, 26, 46, 0.7); }
+    </style>
+    <script>
+        // Placed in head to prevent Flash of Unstyled Content (FOUC)
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-background dark:text-text-primary font-body">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="fixed top-24 right-6 z-[100] w-full max-w-sm">
+        {% for category, message in messages %}
+          <div class="mb-4 rounded-lg p-4 text-white animate-fade-in
+                      {% if category == 'error' %} bg-error/80 border border-error
+                      {% elif category == 'success' %} bg-success/80 border border-success
+                      {% else %} bg-primary/80 border border-primary {% endif %}">
+            {{ message }}
+          </div>
+        {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+    <!-- Navigation -->
+    <nav class="fixed top-0 w-full z-50 glass-effect">
+        <div class="container mx-auto px-6 py-4">
+            <div class="flex items-center justify-center relative">
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="#features" class="text-slate-600 hover:text-primary dark:text-text-secondary dark:hover:text-white transition-colors">Features</a>
+                    <a href="#how-it-works" class="text-slate-600 hover:text-primary dark:text-text-secondary dark:hover:text-white transition-colors">How it Works</a>
+                    <a href="#pricing" class="text-slate-600 hover:text-primary dark:text-text-secondary dark:hover:text-white transition-colors">Pricing</a>
+                    <a href="/support" class="text-slate-600 hover:text-primary dark:text-text-secondary dark:hover:text-white transition-colors">Support</a>
+                    <!-- Day/Night Toggle Button -->
+                    <button id="theme-toggle" type="button" class="text-slate-600 hover:text-primary dark:text-text-secondary dark:hover:text-white transition-colors">
+                        <span class="material-symbols-outlined hidden" id="theme-toggle-light-icon">light_mode</span>
+                        <span class="material-symbols-outlined" id="theme-toggle-dark-icon">dark_mode</span>
+                    </button>
+                </div>
+                <button class="md:hidden text-slate-800 dark:text-white absolute right-0 top-1/2 -translate-y-1/2">
+                    <span class="material-symbols-outlined">menu</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section id="signup-section" class="relative min-h-screen flex items-center justify-center overflow-hidden">
+        <div class="floating-elements"></div>
+        <div class="hero-gradient absolute inset-0"></div>
+        <div class="grid-bg absolute inset-0 opacity-30 dark:opacity-100"></div>
+
+        <div class="container mx-auto px-6 text-center relative z-10">
+            <div class="animate-fade-in">
+                <h1 class="font-display font-bold text-5xl md:text-7xl xl:text-8xl mb-6 leading-tight">
+                    Master Your
+                    <span class="bg-gradient-to-r from-primary via-primary-light to-accent bg-clip-text text-transparent">
+                        IELTS Writing
+                    </span>
+                    with AI
+                </h1>
+                <p class="text-xl md:text-2xl text-slate-600 dark:text-text-secondary max-w-3xl mx-auto mb-12 leading-relaxed">
+                    Get instant, expert-level feedback on your essays. Transform your writing skills with AI-powered analysis that identifies every strength and weakness.
+                </p>
+            </div>
+
+            <div class="animate-slide-up" style="animation-delay: 0.3s;">
+                <div class="max-w-md mx-auto mb-8">
+                    <form method="POST" action="{{ url_for('landing') }}" class="bg-white/70 dark:glass-effect rounded-2xl p-3 dark:glow-border border border-slate-200 dark:border-none">
+                        {% if step == 'code' %}
+                            <div class="flex items-center space-x-3">
+                                <div class="flex-1 relative">
+                                    <span class="material-symbols-outlined absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 dark:text-text-muted">password</span>
+                                    <input type="text" name="code" placeholder="Enter verification code" class="w-full bg-transparent border-none py-4 pl-12 pr-4 text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-text-muted focus:outline-none focus:ring-0" required autofocus />
+                                </div>
+                                <button type="submit" class="bg-gradient-to-r from-success to-primary-light hover:from-success-dark hover:to-primary px-8 py-4 rounded-xl font-semibold text-white transition-all duration-300 transform hover:scale-105">
+                                    Verify & Login
+                                </button>
+                            </div>
+                        {% else %}
+                            <div class="flex items-center space-x-3">
+                                <div class="flex-1 relative">
+                                    <span class="material-symbols-outlined absolute left-4 top-1/2 transform -translate-y-1/2 text-slate-400 dark:text-text-muted">phone_iphone</span>
+                                    <input type="tel" name="phone" placeholder="Enter your phone number" class="w-full bg-transparent border-none py-4 pl-12 pr-4 text-slate-800 dark:text-white placeholder-slate-400 dark:placeholder-text-muted focus:outline-none focus:ring-0" required />
+                                </div>
+                                <button type="submit" class="bg-gradient-to-r from-primary to-primary-light hover:from-primary-dark hover:to-primary px-8 py-4 rounded-xl font-semibold text-white transition-all duration-300 transform hover:scale-105 animate-pulse-glow">
+                                    Start Free Trial
+                                </button>
+                            </div>
+                        {% endif %}
+                    </form>
+
+                    {% if step == 'code' %}
+                    <div class="text-center mt-4 text-sm text-slate-500 dark:text-text-muted" id="resend-container">
+                        <span id="timer-text">Resend code in <span id="countdown">60</span>s</span>
+                        <a href="{{ url_for('logout') }}" id="resend-link" class="hidden text-primary hover:underline font-semibold">Resend Code</a>
+                    </div>
+                    {% endif %}
+
+                    <div class="flex items-center justify-center mt-6 space-x-6 text-sm text-slate-500 dark:text-text-muted">
+                        <div class="flex items-center space-x-2"><span class="material-symbols-outlined text-success">check_circle</span><span>2 Free Essays</span></div>
+                        <div class="flex items-center space-x-2"><span class="material-symbols-outlined text-success">check_circle</span><span>No Credit Card</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Interactive Demo Section -->
+    <section id="features" class="py-24 relative">
+        <div class="container mx-auto px-6">
+            <div class="text-center mb-16">
+                <h2 class="font-display font-bold text-4xl md:text-5xl mb-6">See Your Writing <span class="bg-gradient-to-r from-success to-accent bg-clip-text text-transparent">Transform</span></h2>
+                <p class="text-xl text-slate-500 dark:text-text-secondary max-w-2xl mx-auto">Our AI doesn't just score your essay—it becomes your personal writing coach</p>
+            </div>
+            <div class="grid lg:grid-cols-2 gap-16 items-center">
+                <div class="space-y-8">
+                    <div class="glass-effect rounded-2xl p-8">
+                        <div class="flex items-start space-x-4 mb-6">
+                            <div class="w-12 h-12 bg-gradient-to-r from-error to-warning rounded-full flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-white">error</span></div>
+                            <div><h3 class="font-semibold text-xl mb-2 text-slate-900 dark:text-white">Instant Error Detection</h3><p class="text-slate-600 dark:text-text-secondary">Every grammar mistake, vocabulary issue, and structural problem highlighted with precise explanations.</p></div>
+                        </div>
+                    </div>
+                    <div class="glass-effect rounded-2xl p-8">
+                        <div class="flex items-start space-x-4 mb-6">
+                            <div class="w-12 h-12 bg-gradient-to-r from-success to-primary-light rounded-full flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-white">trending_up</span></div>
+                            <div><h3 class="font-semibold text-xl mb-2 text-slate-900 dark:text-white">Strength Recognition</h3><p class="text-slate-600 dark:text-text-secondary">Celebrate what you're doing right with positive feedback on strong phrases and structures.</p></div>
+                        </div>
+                    </div>
+                    <div class="glass-effect rounded-2xl p-8">
+                        <div class="flex items-start space-x-4 mb-6">
+                            <div class="w-12 h-12 bg-gradient-to-r from-primary to-accent rounded-full flex items-center justify-center flex-shrink-0"><span class="material-symbols-outlined text-white">psychology</span></div>
+                            <div><h3 class="font-semibold text-xl mb-2 text-slate-900 dark:text-white">Smart Suggestions</h3><p class="text-slate-600 dark:text-text-secondary">Get contextual improvements that elevate your writing from good to exceptional.</p></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="glass-effect rounded-2xl p-8 glow-border">
+                    <div class="mb-6"><div class="flex items-center space-x-3 mb-4"><div class="w-8 h-8 bg-primary rounded-full flex items-center justify-center"><span class="material-symbols-outlined text-white text-sm">edit</span></div><span class="font-semibold text-slate-900 dark:text-white">Sample Essay Analysis</span></div></div>
+                    <div class="bg-slate-100/70 dark:bg-surface rounded-lg p-6 space-y-4 text-slate-600 dark:text-text-secondary leading-relaxed">
+                        <p>The chart shows the changes in the amount of fast food consumed by teenagers in Australia. <span class="highlight-success">Overall, the consumption of pizza and hamburgers increased,<span class="tooltip">✓ Excellent overview statement that summarizes the main trends</span></span> while the intake of fish and chips declined.</p>
+                        <p>To begin, the consumption of pizza <span class="highlight-error">was low in start,<span class="tooltip">✗ Grammar error: should be "at the start" or "initially"</span></span> but this figure rose steadily throughout the period. <span class="highlight-success">The most dramatic increase occurred<span class="tooltip">✓ Great use of descriptive language to show change</span></span> between 1995 and 2000.</p>
+                    </div>
+                    <div class="mt-6 grid grid-cols-3 gap-4 text-center">
+                        <div class="glass-effect rounded-lg p-4"><div class="text-2xl font-bold text-success">8.5</div><div class="text-xs text-slate-500 dark:text-text-muted">Predicted Band</div></div>
+                        <div class="glass-effect rounded-lg p-4"><div class="text-2xl font-bold text-warning">3</div><div class="text-xs text-slate-500 dark:text-text-muted">Errors Found</div></div>
+                        <div class="glass-effect rounded-lg p-4"><div class="text-2xl font-bold text-primary">12</div><div class="text-xs text-slate-500 dark:text-text-muted">Improvements</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Progress Tracking -->
+    <section id="how-it-works" class="py-24 dark:bg-gradient-to-b from-transparent to-surface-light/50">
+        <div class="container mx-auto px-6">
+            <div class="grid lg:grid-cols-2 gap-16 items-center">
+                <div class="glass-effect rounded-2xl p-8 relative overflow-hidden">
+                    <div class="shimmer-effect absolute inset-0 opacity-20"></div>
+                    <div class="relative z-10">
+                        <h3 class="font-display font-bold text-2xl mb-6 text-slate-900 dark:text-white">Your Writing Journey</h3>
+                        <div class="space-y-6">
+                            <div class="flex items-center justify-between"><span class="text-slate-600 dark:text-text-secondary">Task Achievement</span><span class="font-semibold text-success">7.5</span></div>
+                            <div class="w-full bg-slate-200 dark:bg-surface rounded-full h-2"><div class="bg-gradient-to-r from-success to-primary h-2 rounded-full" style="width: 75%"></div></div>
+                            <div class="flex items-center justify-between"><span class="text-slate-600 dark:text-text-secondary">Coherence & Cohesion</span><span class="font-semibold text-primary">8.0</span></div>
+                            <div class="w-full bg-slate-200 dark:bg-surface rounded-full h-2"><div class="bg-gradient-to-r from-primary to-primary-light h-2 rounded-full" style="width: 80%"></div></div>
+                            <div class="flex items-center justify-between"><span class="text-slate-600 dark:text-text-secondary">Lexical Resource</span><span class="font-semibold text-accent">6.5</span></div>
+                            <div class="w-full bg-slate-200 dark:bg-surface rounded-full h-2"><div class="bg-gradient-to-r from-warning to-accent h-2 rounded-full" style="width: 65%"></div></div>
+                            <div class="flex items-center justify-between"><span class="text-slate-600 dark:text-text-secondary">Grammar</span><span class="font-semibold text-error">7.0</span></div>
+                            <div class="w-full bg-slate-200 dark:bg-surface rounded-full h-2"><div class="bg-gradient-to-r from-accent to-error h-2 rounded-full" style="width: 70%"></div></div>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h2 class="font-display font-bold text-4xl md:text-5xl mb-6">Watch Your Scores <span class="bg-gradient-to-r from-primary to-success bg-clip-text text-transparent">Soar</span></h2>
+                    <p class="text-xl text-slate-600 dark:text-text-secondary mb-8">Track your progress across all four IELTS writing criteria. See exactly where you're improving and where to focus your efforts next.</p>
+                    <div class="grid grid-cols-2 gap-6">
+                        <div class="glass-effect rounded-xl p-6 text-center"><div class="text-3xl font-bold text-success mb-2">+1.5</div><div class="text-sm text-slate-500 dark:text-text-muted">Average Improvement</div></div>
+                        <div class="glass-effect rounded-xl p-6 text-center"><div class="text-3xl font-bold text-primary mb-2">7 Days</div><div class="text-sm text-slate-500 dark:text-text-muted">To See Results</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Pricing Section -->
+    <section id="pricing" class="py-24 relative">
+        <div class="container mx-auto px-6">
+            <div class="text-center mb-16">
+                <h2 class="font-display font-bold text-4xl md:text-5xl mb-6">Choose Your <span class="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">Plan</span></h2>
+                <p class="text-xl text-slate-600 dark:text-text-secondary max-w-2xl mx-auto">Select the perfect credit package to accelerate your IELTS preparation.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                {% if pricing_plans %}
+                    {% set plans = pricing_plans.items() | list %}
+                    <!-- White Plan -->
+                    {% with name, plan = plans[0] %}
+                    <div class="glass-effect rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 glow-border">
+                        <div class="h-16 flex items-center justify-center">
+                            <div class="flex justify-center items-center gap-3">
+                                <span class="material-symbols-outlined text-3xl text-slate-400 dark:text-text-secondary">workspace_premium</span>
+                                <h3 class="text-2xl font-semibold font-display text-slate-500 dark:text-text-secondary">{{ name | capitalize }}</h3>
+                            </div>
+                        </div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <a href="#signup-section" class="w-full rounded-lg bg-primary/20 px-6 py-3 font-semibold text-primary dark:text-white transition-colors hover:bg-primary/40">Select Plan</a>
+                    </div>
+                    {% endwith %}
+
+                    <!-- Bronze Plan -->
+                    {% with name, plan = plans[1] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 border border-bronze/50 dark:bg-gradient-bronze-card glass-effect dark:animate-glow-pulse [box-shadow-color:theme(colors.bronze)]">
+                        <div class="h-16 flex items-center justify-center">
+                            <div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-bronze">military_tech</span><h3 class="text-2xl font-semibold font-display text-bronze">{{ name | capitalize }}</h3></div>
+                        </div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <a href="#signup-section" class="w-full rounded-lg bg-bronze/20 px-6 py-3 font-semibold text-bronze dark:text-white transition-colors hover:bg-bronze/40">Select Plan</a>
+                    </div>
+                    {% endwith %}
+
+                    <!-- Silver Plan (POPULAR) -->
+                    {% with name, plan = plans[2] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 border-2 border-primary dark:bg-gradient-silver-card glass-effect dark:animate-glow-pulse [box-shadow-color:theme(colors.primary)] transform scale-105">
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2">
+                            <span class="bg-gradient-to-r from-primary to-primary-light text-white text-xs font-bold px-4 py-1.5 rounded-full shadow-lg shadow-primary/30">POPULAR</span>
+                        </div>
+                        <div class="h-16 flex items-center justify-center">
+                            <div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-silver">verified</span><h3 class="text-2xl font-semibold font-display text-silver">{{ name | capitalize }}</h3></div>
+                        </div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <a href="#signup-section" class="w-full rounded-lg bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400 px-6 py-3 font-bold text-slate-800 shadow-md transition-all hover:shadow-lg hover:shadow-primary/20 dark:hover:shadow-white/20">Select Plan</a>
+                    </div>
+                    {% endwith %}
+
+                    <!-- Golden Plan -->
+                    {% with name, plan = plans[3] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 border border-golden/50 dark:bg-gradient-golden-card glass-effect dark:animate-glow-pulse [box-shadow-color:theme(colors.golden)]">
+                        <div class="h-16 flex items-center justify-center">
+                            <div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-golden">auto_awesome</span><h3 class="text-2xl font-semibold font-display text-golden">{{ name | capitalize }}</h3></div>
+                        </div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <a href="#signup-section" class="w-full rounded-lg bg-golden/20 px-6 py-3 font-semibold text-golden dark:text-white transition-colors hover:bg-golden/40">Select Plan</a>
+                    </div>
+                    {% endwith %}
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="py-24 relative overflow-hidden">
+        <div class="hero-gradient absolute inset-0"></div>
+        <div class="container mx-auto px-6 text-center relative z-10">
+            <h2 class="font-display font-bold text-4xl md:text-6xl mb-6">Ready to Ace Your <span class="bg-gradient-to-r from-accent to-success bg-clip-text text-transparent">IELTS?</span></h2>
+            <p class="text-xl text-slate-600 dark:text-text-secondary max-w-2xl mx-auto mb-12">Join thousands of students who have already improved their writing scores with our AI-powered feedback system.</p>
+            <div class="max-w-md mx-auto">
+                <a href="#signup-section" class="inline-block bg-gradient-to-r from-success to-primary hover:from-primary hover:to-success px-12 py-5 rounded-xl font-semibold text-white transition-all duration-300 transform hover:scale-105">Get Started Now</a>
+                <p class="text-sm text-slate-500 dark:text-text-muted mt-4">Start with 2 free essay analyses • No credit card required</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-slate-100 dark:bg-surface border-t border-slate-200 dark:border-surface-light">
+        <div class="container mx-auto px-6 py-8">
+            <div class="flex justify-center">
+                {% include 'Enamad.html' %}
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) { entry.target.classList.add('animate-fade-in'); }
+            });
+        }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+
+        document.querySelectorAll('section').forEach(section => { observer.observe(section); });
+
+        window.addEventListener('scroll', () => {
+            const scrolled = window.pageYOffset;
+            document.querySelectorAll('.animate-float').forEach((element, index) => {
+                const speed = 0.5 + (index * 0.1);
+                element.style.transform = `translateY(${-(scrolled * speed)}px)`;
+            });
+        });
+
+        const mobileMenuBtn = document.querySelector('button.md\\:hidden');
+        if (mobileMenuBtn) {
+            mobileMenuBtn.addEventListener('click', function() { console.log('Mobile menu toggled'); });
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            if (document.getElementById('resend-container')) {
+                const timerText = document.getElementById('timer-text');
+                const countdownSpan = document.getElementById('countdown');
+                const resendLink = document.getElementById('resend-link');
+                let countdown = 60;
+                const interval = setInterval(() => {
+                    countdown--;
+                    if (countdownSpan) { countdownSpan.textContent = countdown; }
+                    if (countdown <= 0) {
+                        clearInterval(interval);
+                        if (timerText) timerText.classList.add('hidden');
+                        if (resendLink) resendLink.classList.remove('hidden');
+                    }
+                }, 1000);
+            }
+        });
+        
+        // --- THEME TOGGLE SCRIPT ---
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        const themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+
+        // Set initial icon state based on theme
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            themeToggleLightIcon.classList.remove('hidden');
+            themeToggleDarkIcon.classList.add('hidden');
+        } else {
+            themeToggleLightIcon.classList.add('hidden');
+            themeToggleDarkIcon.classList.remove('hidden');
+        }
+
+        themeToggleBtn.addEventListener('click', function() {
+            // Toggle icons
+            themeToggleDarkIcon.classList.toggle('hidden');
+            themeToggleLightIcon.classList.toggle('hidden');
+
+            // Toggle theme
+            if (localStorage.getItem('color-theme')) {
+                if (localStorage.getItem('color-theme') === 'light') {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                }
+            } else { // if not set, check system preference and then toggle
+                if (document.documentElement.classList.contains('dark')) {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('color-theme', 'light');
+                } else {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('color-theme', 'dark');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

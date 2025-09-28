@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>IELTS Writing Analyzer - Profile</title>
+    <link href="https://fonts.googleapis.com" rel="preconnect"/>
+    <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+        rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0"
+          rel="stylesheet"/>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#6366f1", "primary-light": "#818cf8", "primary-dark": "#4f46e5",
+                        accent: "#f59e0b", success: "#10b981", warning: "#f59e0b", error: "#ef4444",
+                        background: "#0f0f23", surface: "#1a1a2e", "surface-light": "#252540",
+                        "text-primary": "#ffffff", "text-secondary": "#a1a1aa", "text-muted": "#71717a",
+                        golden: "#FFD700", silver: "#C0C0C0", bronze: "#CD7F32",
+                    },
+                    fontFamily: { display: ["Space Grotesk", "sans-serif"], body: ["Inter", "sans-serif"] },
+                    animation: { 'fade-in': 'fade-in 0.6s ease-out forwards', 'scale-in': 'scale-in 0.5s ease-out forwards', 'glow-pulse': 'glow-pulse 4s ease-in-out infinite' },
+                    keyframes: {
+                        'fade-in': { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+                        'scale-in': { '0%': { transform: 'scale(0.95)', opacity: 0 }, '100%': { transform: 'scale(1)', opacity: 1 } },
+                        'glow-pulse': { '0%, 100%': { boxShadow: '0 0 15px -5px, 0 0 30px -10px' }, '50%': { boxShadow: '0 0 25px 0px, 0 0 50px -5px' } }
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        /* Light Mode */
+        body { background-color: #f1f5f9; min-height: 100vh; }
+        .grid-bg { background-image: linear-gradient(rgba(99, 102, 241, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.07) 1px, transparent 1px); background-size: 50px 50px; }
+        .glass-effect { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(16px); border: 1px solid rgba(0, 0, 0, 0.05); }
+        .glow-border { box-shadow: 0 0 20px rgba(99, 102, 241, 0.1); }
+
+        /* Dark Mode */
+        .dark body { background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #16213e 100%); }
+        .dark .grid-bg { background-image: linear-gradient(rgba(99, 102, 241, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(99, 102, 241, 0.1) 1px, transparent 1px); }
+        .dark .glass-effect { background: rgba(26, 26, 46, 0.7); border: 1px solid rgba(99, 102, 241, 0.2); }
+        .dark .glow-border { box-shadow: 0 0 20px rgba(99, 102, 241, 0.1), inset 0 0 20px rgba(99, 102, 241, 0.05); }
+
+        /* Custom Gradients (Dark Mode Only) */
+        .dark .bg-gradient-bronze-card { background-image: radial-gradient(at top left, #CD7F32 0%, transparent 50%), radial-gradient(at bottom right, #8C5A2B 0%, transparent 60%), rgba(26, 26, 46, 0.7); }
+        .dark .bg-gradient-silver-card { background-image: radial-gradient(at top left, #C0C0C0 0%, transparent 40%), radial-gradient(at bottom right, #a1a1aa 0%, transparent 50%), rgba(26, 26, 46, 0.7); }
+        .dark .bg-gradient-golden-card { background-image: radial-gradient(at top left, #FFD700 0%, transparent 50%), radial-gradient(at bottom right, #f59e0b 0%, transparent 60%), rgba(26, 26, 46, 0.7); }
+    </style>
+    <script>
+        // Placed in head to prevent Flash of Unstyled Content (FOUC)
+        if (localStorage.getItem('color-theme') === 'dark' || (!('color-theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+    </script>
+</head>
+
+<body class="bg-slate-100 text-slate-900 dark:bg-background dark:text-text-primary font-body">
+<div class="flex min-h-screen flex-col relative">
+    <div class="grid-bg absolute inset-0 opacity-100 dark:opacity-30"></div>
+
+    <header class="sticky top-0 z-50 glass-effect">
+        <div class="container mx-auto px-6">
+            <div class="flex h-16 items-center justify-between">
+                <div class="flex items-center gap-4">
+                    <div class="relative" id="menu-container">
+                        <button id="menu-button" type="button" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-text-secondary transition-colors hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                            <span class="material-symbols-outlined">menu</span>
+                        </button>
+                        <div id="dropdown-panel" class="absolute left-0 mt-2 w-64 origin-top-left rounded-xl shadow-2xl glass-effect p-2 transition-all duration-300 ease-in-out transform opacity-0 scale-95 -translate-y-4 pointer-events-none">
+                            <nav class="flex flex-col gap-1">
+                                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white transition-colors"><span class="material-symbols-outlined text-lg">dashboard</span><span>Dashboard</span></a>
+                                <a href="{{ url_for('writing') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white transition-colors"><span class="material-symbols-outlined text-lg">edit_document</span><span>Writing</span></a>
+                                <a href="{{ url_for('profile') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-primary dark:text-white bg-primary/10 dark:bg-primary/20 transition-colors"><span class="material-symbols-outlined text-lg">person</span><span>Profile</span></a>
+                                <div class="my-1 h-px bg-slate-200 dark:bg-primary/10"></div>
+                                <a href="{{ url_for('logout') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 dark:text-text-secondary hover:bg-error/10 dark:hover:bg-error/20 hover:text-error transition-colors"><span class="material-symbols-outlined text-lg">logout</span><span>Logout</span></a>
+                            </nav>
+                        </div>
+                    </div>
+                </div>
+                 <button id="theme-toggle" type="button" class="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 dark:text-text-secondary transition-colors hover:bg-primary/10 dark:hover:bg-primary/20 hover:text-primary dark:hover:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                    <span class="material-symbols-outlined hidden" id="theme-toggle-light-icon">light_mode</span>
+                    <span class="material-symbols-outlined" id="theme-toggle-dark-icon">dark_mode</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 relative z-10">
+        <div class="container mx-auto px-6 py-12">
+            <div class="flex flex-col md:flex-row justify-between md:items-center gap-4 mb-10 animate-fade-in">
+                <div>
+                    <h1 class="font-display text-4xl md:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">Account & Billing</h1>
+                    <p class="mt-3 text-lg text-slate-600 dark:text-text-secondary">Manage your profile, credits, and billing history.</p>
+                </div>
+            </div>
+            
+            {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}
+            <div class="max-w-4xl mx-auto mb-8 space-y-4">
+            {% for category, message in messages %}
+                <div class="glass-effect rounded-lg p-4 text-sm font-medium flex items-center gap-3 border-l-4 {{ 'border-success' if category == 'success' else 'border-error' }}">
+                    <span class="material-symbols-outlined {{ 'text-success' if category == 'success' else 'text-error' }}">{{ 'check_circle' if category == 'success' else 'error' }}</span>
+                    <span class="text-slate-800 dark:text-text-primary">{{ message }}</span>
+                </div>
+            {% endfor %}
+            </div>
+            {% endif %}{% endwith %}
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
+                <div class="glass-effect rounded-2xl p-6 md:p-8 flex flex-col justify-center items-center text-center animate-scale-in" style="animation-delay: 0.1s;">
+                    <p class="text-sm text-slate-600 dark:text-text-secondary mb-2">Credits Remaining</p>
+                    <p class="font-display text-6xl font-bold text-slate-900 dark:text-white">{{ balance }}</p>
+                    {% if is_trial and balance > 0 %}<p class="mt-2 text-sm text-success/80">You are currently on a free trial.</p>{% endif %}
+                </div>
+                <div class="lg:col-span-2 glass-effect rounded-2xl p-6 md:p-8 animate-scale-in glow-border" style="animation-delay: 0.2s;">
+                    <h3 class="text-xl font-bold font-display text-slate-900 dark:text-white mb-6">Profile Details</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 dark:text-text-secondary mb-2" for="full-name">Full Name</label>
+                            <input class="block w-full rounded-lg border-slate-300 dark:border-primary/20 bg-slate-100 dark:bg-surface/50 text-slate-500 dark:text-text-secondary shadow-sm sm:text-sm" id="full-name" type="text" value="{{ user.get('first_name', 'N/A') }}" readonly/>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-slate-600 dark:text-text-secondary mb-2" for="phone-number">Phone Number</label>
+                            <input class="block w-full rounded-lg border-slate-300 dark:border-primary/20 bg-slate-100 dark:bg-surface/50 text-slate-500 dark:text-text-secondary shadow-sm sm:text-sm" id="phone-number" type="text" value="{{ user.phone }}" readonly />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pricing Plans -->
+            <div class="mb-10 animate-fade-in" style="animation-delay: 0.3s;">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl md:text-4xl font-bold font-display text-slate-900 dark:text-white">Purchase Credits</h2>
+                    <p class="mt-3 text-lg text-slate-600 dark:text-text-secondary">Empower your writing journey with more analyses.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+                    {% set plans = pricing_plans.items() | list %}
+                    {% with name, plan = plans[0] %}
+                    <div class="glass-effect rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 glow-border">
+                        <div class="h-16 flex items-center justify-center"><div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-slate-400 dark:text-text-secondary">workspace_premium</span><h3 class="text-2xl font-semibold font-display text-slate-500 dark:text-text-secondary">{{ name | capitalize }}</h3></div></div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <button onclick="openPaymentModal('{{ name | capitalize }}', {{ plan.price }}, {{ plan.credit }}, {{ plan.bonus }})" class="w-full rounded-lg bg-primary/10 dark:bg-primary/20 px-6 py-3 font-semibold text-primary dark:text-white transition-colors hover:bg-primary/20 dark:hover:bg-primary/40">Select Plan</button>
+                    </div>
+                    {% endwith %}
+                    {% with name, plan = plans[1] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 glass-effect border border-transparent dark:border-bronze/50 dark:bg-gradient-bronze-card dark:animate-glow-pulse [box-shadow-color:theme(colors.bronze)]">
+                        <div class="h-16 flex items-center justify-center"><div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-bronze">military_tech</span><h3 class="text-2xl font-semibold font-display text-bronze">{{ name | capitalize }}</h3></div></div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <button onclick="openPaymentModal('{{ name | capitalize }}', {{ plan.price }}, {{ plan.credit }}, {{ plan.bonus }})" class="w-full rounded-lg bg-bronze/10 dark:bg-bronze/20 px-6 py-3 font-semibold text-bronze dark:text-white transition-colors hover:bg-bronze/20 dark:hover:bg-bronze/40">Select Plan</button>
+                    </div>
+                    {% endwith %}
+                    {% with name, plan = plans[2] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 border-2 border-primary glass-effect dark:bg-gradient-silver-card dark:animate-glow-pulse [box-shadow-color:theme(colors.primary)] transform scale-105">
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2"><span class="bg-gradient-to-r from-primary to-primary-light text-white text-xs font-bold px-4 py-1.5 rounded-full shadow-lg shadow-primary/30">POPULAR</span></div>
+                        <div class="h-16 flex items-center justify-center"><div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-silver">verified</span><h3 class="text-2xl font-semibold font-display text-silver">{{ name | capitalize }}</h3></div></div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <button onclick="openPaymentModal('{{ name | capitalize }}', {{ plan.price }}, {{ plan.credit }}, {{ plan.bonus }})" class="w-full rounded-lg bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400 px-6 py-3 font-bold text-slate-800 shadow-md transition-all hover:shadow-lg hover:shadow-primary/20 dark:hover:shadow-white/20">Select Plan</button>
+                    </div>
+                    {% endwith %}
+                    {% with name, plan = plans[3] %}
+                    <div class="relative rounded-2xl p-6 text-center flex flex-col transition-all duration-300 hover:transform hover:-translate-y-2 glass-effect border border-transparent dark:border-golden/50 dark:bg-gradient-golden-card dark:animate-glow-pulse [box-shadow-color:theme(colors.golden)]">
+                        <div class="h-16 flex items-center justify-center"><div class="flex justify-center items-center gap-3"><span class="material-symbols-outlined text-3xl text-golden">auto_awesome</span><h3 class="text-2xl font-semibold font-display text-golden">{{ name | capitalize }}</h3></div></div>
+                        <div class="my-6"><p class="text-6xl font-bold font-display text-slate-900 dark:text-white">{{ plan.credit }}</p><p class="text-slate-500 dark:text-text-secondary">Analyses</p><p class="text-sm font-bold text-error mt-2">+ {{ plan.bonus }} bonus</p></div>
+                        <div class="flex-grow"></div>
+                        <p class="text-2xl font-medium text-slate-900 dark:text-white mb-6">{{ "{:,.0f}".format(plan.price) }}<span class="text-sm text-slate-500 dark:text-text-secondary"> {{ plan.currency }}</span></p>
+                        <button onclick="openPaymentModal('{{ name | capitalize }}', {{ plan.price }}, {{ plan.credit }}, {{ plan.bonus }})" class="w-full rounded-lg bg-golden/10 dark:bg-golden/20 px-6 py-3 font-semibold text-golden dark:text-white transition-colors hover:bg-golden/20 dark:hover:bg-golden/40">Select Plan</button>
+                    </div>
+                    {% endwith %}
+                </div>
+            </div>
+
+            <!-- Billing & Feedback -->
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                <div class="lg:col-span-3 glass-effect rounded-2xl p-6 md:p-8 shadow-lg glow-border animate-scale-in" style="animation-delay: 0.4s;">
+                    <h3 class="text-xl font-bold font-display text-slate-900 dark:text-white mb-6">Billing History</h3>
+                    <div class="space-y-4 overflow-y-auto max-h-96 pr-2">
+                        {% if billing_history %}{% for payment in billing_history %}
+                        <div class="flex items-center justify-between rounded-lg bg-slate-100 dark:bg-surface/80 p-4">
+                            <div>
+                                <p class="font-medium text-slate-800 dark:text-white">Plan Purchase</p>
+                                <p class="text-sm text-slate-600 dark:text-text-secondary">{{ payment.timestamp.strftime('%B %d, %Y') }}</p>
+                            </div>
+                            <div class="text-right">
+                                <p class="font-semibold text-slate-800 dark:text-white">{{ "{:,.0f}".format(payment.amount | float) }} Toman</p>
+                                <span class="text-xs font-semibold px-2 py-1 rounded-full mt-1 inline-block {% if payment.status == 'successful' %} bg-success/10 text-success {% else %} bg-error/10 text-error {% endif %}">{{ payment.status | capitalize }}</span>
+                            </div>
+                        </div>
+                        {% endfor %}{% else %}
+                        <p class="text-slate-500 dark:text-text-secondary text-center py-8">No billing history found.</p>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 glass-effect rounded-2xl p-6 md:p-8 shadow-lg glow-border animate-scale-in" style="animation-delay: 0.5s;">
+                    <h3 class="text-xl font-bold font-display text-slate-900 dark:text-white mb-6">Feedback & Contact</h3>
+                    <form action="{{ url_for('submit_feedback') }}" method="POST" class="mb-8">
+                        <label class="block text-sm font-medium text-slate-600 dark:text-text-secondary mb-2" for="feedback">Submit your feedback</label>
+                        <textarea class="block w-full rounded-lg border-slate-300 dark:border-primary/20 bg-white dark:bg-surface/50 text-slate-900 dark:text-text-primary shadow-sm focus:border-primary focus:ring-primary sm:text-sm placeholder:text-slate-400 dark:placeholder:text-text-muted" id="feedback" name="feedback" placeholder="Tell us what you think..." rows="4" required minlength="5"></textarea>
+                        <button type="submit" class="mt-4 w-full rounded-lg bg-gradient-to-r from-primary to-primary-light hover:from-primary-dark hover:to-primary px-4 py-2.5 font-semibold text-white transition-all transform hover:scale-105">Submit Feedback</button>
+                    </form>
+                    <div class="border-t border-slate-200 dark:border-primary/20 pt-6 text-center">
+                        <h4 class="text-lg font-semibold text-slate-900 dark:text-white">Contact Us</h4>
+                        <div class="mt-4 flex justify-center gap-6">
+                             <a class="text-slate-500 dark:text-text-secondary hover:text-primary dark:hover:text-white transition-colors" href="{{ contact_links.get('whatsapp', '#') }}" target="_blank"><svg class="h-7 w-7" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.06 21.94L7.31 20.55C8.76 21.33 10.37 21.8 12.04 21.8H12.05C17.5 21.8 21.95 17.35 21.95 11.9C21.95 9.27 20.93 6.8 19.19 4.98C17.45 3.17 14.89 2 12.04 2ZM12.05 20.12C10.59 20.12 9.16 19.7 7.91 18.91L7.54 18.69L4.47 19.5L5.37 16.51L5.13 16.12C4.26 14.77 3.81 13.24 3.81 11.91C3.81 7.39 7.48 3.72 12.05 3.72C14.28 3.72 16.33 4.59 17.89 6.15C19.45 7.71 20.27 9.77 20.27 11.9C20.27 16.42 16.6 20.12 12.05 20.12ZM16.54 14.49C16.29 14.37 15.12 13.82 14.89 13.73C14.65 13.64 14.49 13.59 14.32 13.84C14.15 14.08 13.66 14.63 13.51 14.78C13.36 14.94 13.21 14.96 12.96 14.84C12.71 14.72 11.89 14.45 10.92 13.59C10.13 12.91 9.61 12.08 9.47 11.84C9.32 11.59 9.44 11.48 9.55 11.37C9.65 11.26 9.78 11.1 9.92 10.94C10.05 10.79 10.1 10.67 10.22 10.45C10.33 10.24 10.28 10.06 10.21 9.94C10.15 9.82 9.66 8.64 9.47 8.19C9.28 7.74 9.08 7.81 8.92 7.81C8.76 7.81 8.6 7.81 8.43 7.81C8.27 7.81 8.02 7.86 7.8 8.1C7.58 8.35 7.1 8.8 7.1 9.94C7.1 11.08 7.83 12.17 7.95 12.32C8.07 12.47 9.66 14.91 12.1 16.02C12.63 16.26 13.04 16.41 13.37 16.52C13.89 16.69 14.33 16.65 14.68 16.6C15.08 16.53 16.08 15.96 16.29 15.38C16.51 14.8 16.51 14.31 16.44 14.19C16.37 14.08 16.37 14.08 16.54 14.49Z"></path></svg></a>
+                            <a class="text-slate-500 dark:text-text-secondary hover:text-primary dark:hover:text-white transition-colors" href="{{ contact_links.get('telegram', '#') }}" target="_blank"><svg class="h-7 w-7" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M21.49,3.11l-2.6,12.06c-0.23,1.05-0.85,1.31-1.74,0.82l-3.8-2.81l-1.83,1.75c-0.2,0.2-0.37,0.37-0.74,0.37l0.26-3.87 l7.2-6.52c0.31-0.28-0.08-0.43-0.5-0.15L5.78,12.4l-3.68-1.14c-1.03-0.32-1.03-1.05,0.2-1.55L20.1,2.1 C20.99,1.75,21.67,2.2,21.49,3.11z"></path></svg></a>
+                             <a class="text-slate-500 dark:text-text-secondary hover:text-primary dark:hover:text-white transition-colors" href="{{ contact_links.get('linkedin', '#') }}" target="_blank"><svg class="h-7 w-7" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"></path></svg></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Payment Modal -->
+<div id="paymentModal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="glass-effect rounded-2xl shadow-2xl p-8 w-full max-w-md transform transition-all glow-border">
+        <h2 class="text-2xl font-bold font-display mb-4 text-slate-900 dark:text-white" id="modalPlanName"></h2>
+        <p class="mb-2 text-slate-600 dark:text-text-secondary">Credits: <span id="modalCredits" class="font-semibold text-slate-800 dark:text-white"></span> + <span id="modalBonus" class="font-semibold text-accent"></span> bonus</p>
+        <p class="text-3xl font-bold mb-6 text-slate-900 dark:text-white">Price: <span id="modalPrice"></span> Toman</p>
+        <div class="relative mb-4">
+            <input type="text" id="discountCode" placeholder="Enter discount code" class="w-full rounded-lg p-3 pr-24 border-slate-300 dark:border-primary/20 bg-white dark:bg-surface/50 text-slate-900 dark:text-text-primary focus:ring-primary focus:border-primary placeholder:text-slate-400 dark:placeholder:text-text-muted">
+            <button onclick="verifyDiscount()" class="absolute right-2 top-1/2 -translate-y-1/2 bg-slate-200 dark:bg-surface-light px-3 py-1.5 rounded-md text-sm font-semibold hover:bg-primary/10 text-slate-600 dark:text-text-secondary hover:text-primary dark:hover:text-white">Verify</button>
+        </div>
+        <div id="discountMessage" class="text-sm mb-4 h-5"></div>
+        <form action="{{ url_for('pay') }}" method="POST">
+            <input type="hidden" name="amount" id="finalAmount"><input type="hidden" name="plan_name" id="finalPlanName"><input type="hidden" name="discount_code" id="finalDiscountCode" value=""><input type="hidden" name="discount_applied" id="finalDiscountApplied" value="false">
+            <button type="submit" class="w-full bg-gradient-to-r from-success to-primary text-white font-bold py-3 rounded-lg hover:opacity-90 transition-opacity">Pay <span id="paymentButtonPrice"></span> Toman</button>
+        </form>
+        <button onclick="closePaymentModal()" class="w-full mt-3 text-slate-600 dark:text-text-secondary hover:text-slate-900 dark:hover:text-white transition-colors">Cancel</button>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const menuButton = document.getElementById('menu-button'), dropdownPanel = document.getElementById('dropdown-panel'), menuContainer = document.getElementById('menu-container');
+        if (menuButton) {
+            menuButton.addEventListener('click', (e) => { e.stopPropagation(); dropdownPanel.classList.toggle('opacity-0'); dropdownPanel.classList.toggle('scale-95'); dropdownPanel.classList.toggle('-translate-y-4'); dropdownPanel.classList.toggle('pointer-events-none'); });
+            document.addEventListener('click', (e) => { if (!menuContainer.contains(e.target)) { dropdownPanel.classList.add('opacity-0', 'scale-95', '-translate-y-4', 'pointer-events-none'); } });
+        }
+        
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const themeToggleDarkIcon = document.getElementById('theme-toggle-dark-icon');
+        const themeToggleLightIcon = document.getElementById('theme-toggle-light-icon');
+        const updateIcons = () => {
+            if (document.documentElement.classList.contains('dark')) {
+                themeToggleLightIcon.classList.remove('hidden');
+                themeToggleDarkIcon.classList.add('hidden');
+            } else {
+                themeToggleLightIcon.classList.add('hidden');
+                themeToggleDarkIcon.classList.remove('hidden');
+            }
+        };
+        themeToggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.toggle('dark');
+            localStorage.setItem('color-theme', document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+            updateIcons();
+        });
+        updateIcons();
+    });
+    // Modal Logic (no theme changes needed here)
+    const modal = document.getElementById('paymentModal');
+    let originalPrice = 0;
+    function openPaymentModal(name, price, credits, bonus) {
+        originalPrice = price;
+        document.getElementById('modalPlanName').innerText = name + ' Plan';
+        document.getElementById('modalCredits').innerText = credits;
+        document.getElementById('modalBonus').innerText = bonus;
+        document.getElementById('modalPrice').innerText = price.toLocaleString();
+        document.getElementById('paymentButtonPrice').innerText = price.toLocaleString();
+        document.getElementById('finalAmount').value = price;
+        document.getElementById('finalPlanName').value = name;
+        document.getElementById('finalDiscountApplied').value = 'false';
+        document.getElementById('finalDiscountCode').value = '';
+        document.getElementById('discountCode').value = '';
+        document.getElementById('discountMessage').innerText = '';
+        modal.classList.remove('hidden');
+    }
+    function closePaymentModal() { modal.classList.add('hidden'); }
+    async function verifyDiscount() {
+        const code = document.getElementById('discountCode').value;
+        const messageEl = document.getElementById('discountMessage');
+        if (!code) { messageEl.innerText = 'Please enter a code.'; messageEl.className = 'text-sm mb-4 h-5 text-warning'; return; }
+        try {
+            const response = await fetch('/verify-discount', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, price: originalPrice }) });
+            const data = await response.json();
+            if (response.ok && data.valid) {
+                messageEl.innerText = `Success! New price: ${data.new_price.toLocaleString()} Toman.`;
+                messageEl.className = 'text-sm mb-4 h-5 text-success';
+                document.getElementById('paymentButtonPrice').innerText = data.new_price.toLocaleString();
+                document.getElementById('finalAmount').value = data.new_price;
+                document.getElementById('finalDiscountApplied').value = 'true';
+                document.getElementById('finalDiscountCode').value = code;
+            } else {
+                messageEl.innerText = data.message || 'Invalid discount code.';
+                messageEl.className = 'text-sm mb-4 h-5 text-error';
+                document.getElementById('paymentButtonPrice').innerText = originalPrice.toLocaleString();
+                document.getElementById('finalAmount').value = originalPrice;
+                document.getElementById('finalDiscountCode').value = '';
+                document.getElementById('finalDiscountApplied').value = 'false';
+            }
+        } catch (error) { messageEl.innerText = 'Could not verify code. Please try again.'; messageEl.className = 'text-sm mb-4 h-5 text-error'; }
+    }
+    modal.addEventListener('click', function(event) { if (event.target === modal) { closePaymentModal(); } });
+</script>
+</body>
+</html>

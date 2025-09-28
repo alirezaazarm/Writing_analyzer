@@ -1,10 +1,10 @@
 import requests
 import json
 from config import SMS_PANEL_KEY, SMS_TEMPLATE_NUM
-
+import random
 
 def send_SMS_verification_code(phone_number):
-    CODE = 123456  # random 6 digit number
+    CODE = random.randint(100000, 999999)
     url = "https://api.sms.ir/v1/send/verify"
     headers = {
         'Content-Type': 'application/json',
@@ -14,7 +14,7 @@ def send_SMS_verification_code(phone_number):
         "mobile": str(phone_number),
         "templateId": SMS_TEMPLATE_NUM,
         "parameters": [
-            {"name": "Code", "value": str(CODE)}  
+            {"name": "Code", "value": str(CODE)}
         ]
     }
     response = requests.post(url, headers=headers, data=json.dumps(data))
