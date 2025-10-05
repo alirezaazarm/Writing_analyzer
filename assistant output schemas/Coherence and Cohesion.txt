@@ -11,7 +11,7 @@
       },
       "band_score": {
         "type": "number",
-        "description": "The band score assigned for Coherence and Cohesion (0.0-9.0) it can be float to be as accurate as possible.",
+        "description": "The band score assigned for Coherence and Cohesion within the 0-9 range",
         "minimum": 0,
         "maximum": 9
       },
@@ -23,7 +23,7 @@
       },
       "strengths": {
         "type": "array",
-        "description": "List of all strong points, each with a brief explanation of why it is a strength and the exact quote from the essay.",
+        "description": "List of all strong points (can be empty if none), each with a brief explanation of why it is a strength and the exact quote from the essay.",
         "items": {
           "type": "object",
           "properties": {
@@ -41,11 +41,12 @@
             "quote"
           ],
           "additionalProperties": false
-        }
+        },
+	"minItems": 0
       },
       "errors_and_corrections": {
         "type": "array",
-        "description": "List of all errors in task response with corrections and briefly explain why the correction is needed for coherence/cohesion",
+        "description": "List of all errors (can be empty if none) in Coherence and Cohesion with corrections and briefly explain why the correction is needed",
         "items": {
           "type": "object",
           "properties": {
@@ -68,7 +69,8 @@
             "correction"
           ],
           "additionalProperties": false
-        }
+        },
+	"minItems": 0
       }
     },
     "required": [

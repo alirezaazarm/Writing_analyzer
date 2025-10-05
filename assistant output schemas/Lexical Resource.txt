@@ -24,7 +24,7 @@
       },
       "strengths": {
         "type": "array",
-        "description": "List of all strong points, each with a brief explanation of why it is a strength and the exact quote from the essay.",
+        "description": "List of all strong points (can be empty if none), each with a brief explanation of why it is a strength and the exact quote from the essay.",
         "items": {
           "type": "object",
           "properties": {
@@ -42,11 +42,12 @@
             "quote"
           ],
           "additionalProperties": false
-        }
+        },
+	"minItems": 0
       },
       "errors_and_corrections": {
         "type": "array",
-        "description": "A list of all issues and their suggested corrections and briefly explain why the correction is needed for the Lexical Resource task",
+        "description": "A list of all errors (can be empty if none) and their suggested corrections and briefly explain why the correction is needed for the Lexical Resource task",
         "items": {
           "type": "object",
           "properties": {
@@ -69,7 +70,8 @@
             "correction"
           ],
           "additionalProperties": false
-        }
+        },
+	"minItems": 0
       }
     },
     "required": [

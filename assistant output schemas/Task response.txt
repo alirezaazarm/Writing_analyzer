@@ -22,7 +22,7 @@
       },
       "strengths": {
         "type": "array",
-        "description": "List of all strong points, each with a brief explanation of why it is a strength and the exact quote from the essay.",
+        "description": "List of all strong points (can be empty if none). Each includes a reason and the exact quote from the essay.",
         "items": {
           "type": "object",
           "properties": {
@@ -32,7 +32,7 @@
             },
             "quote": {
               "type": "string",
-              "description": "Exact quote from the essay showing the strength point. dont put anything further (addiional dot, comma, etc)"
+              "description": "Exact quote from the essay showing the strength point. dont add anything further (addiional dot, comma, etc)"
             }
           },
           "required": [
@@ -40,11 +40,12 @@
             "quote"
           ],
           "additionalProperties": false
-        }
+        },
+        "minItems": 0
       },
       "errors_and_corrections": {
         "type": "array",
-        "description": "List of all errors in task response with corrections and briefly explain why the correction is needed.",
+        "description": "List of all errors (can be empty if none) in task response with corrections and briefly explain why the correction is needed.",
         "items": {
           "type": "object",
           "properties": {
@@ -67,7 +68,8 @@
             "correction"
           ],
           "additionalProperties": false
-        }
+        },
+        "minItems": 0
       }
     },
     "required": [
